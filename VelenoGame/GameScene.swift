@@ -601,7 +601,36 @@ final class GameScene: SKScene {
         updateTowers(dt)
         updateBaits(dt)
         checkWaveEnd()
+        if isDemo { runDemo(dt) }
         updateDynamicButtons()
+    }
+
+    // MARK: Demo modu (yalnızca otomatik ekran görüntüsü testi için: "-demo" başlatma argümanı)
+
+    private let isDemo = ProcessInfo.processInfo.arguments.contains("-demo")
+    private var demoClock: TimeInterval = 0
+    private var demoBaitThrown = false
+    private let demoPlan: [(spot: Int, kind: TowerKind)] = [
+        (1, .lrf), (2, .lrf), (6, .surf), (9, .jig), (5, .spin), (10, .aji), (13, .lrf), (12, .surf),
+    ]
+
+    private func runDemo(_ dt: TimeInterval) {
+        demoClock += dt
+        for step in demoPlan where spots[step.spot].tower == nil {
+            if gold >= step.kind.cost { build(step.kind, on: spots[step.spot]) }
+            break
+        }
+        if !waveInProgress && nextWaveIndex < Waves.all.count && demoClock > 1 {
+            startNextWave()
+        }
+        let leaders = creatures.filter { !$0.isDying }.sorted { $0.traveled > $1.traveled }
+        if !demoBaitThrown && demoClock > 6, let first = leaders.first {
+            demoBaitThrown = true
+            throwBait(at: first.position)
+        }
+        if lightningCooldownLeft <= 0 && leaders.count >= 4 && demoClock > 10 {
+            castLightning(at: leaders[0].position)
+        }
     }
 
     private func updateAbilities(_ dt: TimeInterval) {
