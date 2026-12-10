@@ -336,11 +336,11 @@ static func make_god() -> Node3D:
 	# Deniz tanrısı: yaşlı ama kaslı, Karadenizli balıkçı amca.
 	# Balıkçı tulumu (göğüs önlüklü), çıplak kaslı kollar, beyaz saç ve sakal,
 	# altın + turkuaz süsler, parlayan turkuaz üç çatallı asa.
-	var skin := omat(Color(0.78, 0.52, 0.34))
-	var skin_dark := omat(Color(0.66, 0.42, 0.27))
+	var skin := omat(Color(0.62, 0.36, 0.2))
+	var skin_dark := omat(Color(0.5, 0.28, 0.15))
 	var hair := omat(Color(0.96, 0.96, 0.98))
-	var overall := omat(Color(0.08, 0.42, 0.48))
-	var overall_dark := omat(Color(0.05, 0.3, 0.36))
+	var overall := omat(Color(0.03, 0.3, 0.36))
+	var overall_dark := omat(Color(0.02, 0.2, 0.25))
 	var boots := omat(Color(0.16, 0.2, 0.24))
 	var shirt := omat(Color(0.95, 0.93, 0.86))
 	var gold := omat(Color(1.0, 0.76, 0.28))
@@ -400,7 +400,9 @@ static func make_god() -> Node3D:
 		head.add_child(part(sphere(0.05, 8, 5), dark, Vector3(sx * 0.13, 0.08, -0.32), Vector3.ZERO, Vector3(1, 0.7, 0.6)))
 		head.add_child(part(box(Vector3(0.17, 0.06, 0.08)), hair, Vector3(sx * 0.14, 0.17, -0.31), Vector3(0, 0, sx * -12)))
 	# geriye taranmış beyaz saç ve at kuyruğu
-	head.add_child(part(sphere(0.37, 16, 10), hair, Vector3(0, 0.1, 0.07), Vector3(-10, 0, 0), Vector3(1.02, 0.85, 1.0)))
+	head.add_child(part(sphere(0.37, 16, 10), hair, Vector3(0, 0.06, 0.1), Vector3(-10, 0, 0), Vector3(1.04, 0.75, 1.0)))
+	for sx in [-1.0, 1.0]:
+		head.add_child(part(sphere(0.14, 10, 6), hair, Vector3(sx * 0.3, 0.12, 0.12), Vector3.ZERO, Vector3(0.8, 1.1, 1.3)))
 	head.add_child(part(sphere(0.12, 10, 6), hair, Vector3(0, 0.3, -0.22), Vector3.ZERO, Vector3(1.6, 0.6, 1)))
 	head.add_child(part(capsule(0.08, 0.4), hair, Vector3(0, -0.05, 0.4), Vector3(-30, 0, 0)))
 	# gür sakal ve bıyık
