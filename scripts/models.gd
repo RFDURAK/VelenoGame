@@ -318,6 +318,72 @@ static func make_pillar(top_y: float) -> Node3D:
 	return n
 
 
+# MARK: Hazır (.glb) modelleri oyuna uydurma
+
+## Tanrı modelinin asa dahil toplam boyu (birim) ve yüz yönü düzeltmesi.
+## AI ile üretilen modeller +Z'ye bakar; oyun -Z bekler, o yüzden 180 derece.
+const GOD_HEIGHT := 3.6
+const GOD_YAW_DEG := 180.0
+
+
+## Modeli verilen boya ölçekler, tabanını y=0'a, ortasını x=z=0'a getirir.
+static func _fit_model(model: Node3D, height: float, yaw_deg := 0.0) -> void:
+	model.rotation_degrees.y = yaw_deg
+	var box := _bounds(model, model.transform)
+	if box.size.y <= 0.0001:
+		return
+	var k := height / box.size.y
+	model.scale = Vector3.ONE * k
+	box = _bounds(model, model.transform)
+	var c := box.get_center()
+	model.position -= Vector3(c.x, box.position.y, c.z)
+
+
+## Düğüm altındaki tüm meshlerin, verilen dönüşümle birleşik sınır kutusu.
+static func _bounds(node: Node, xf: Transform3D) -> AABB:
+	var out := AABB()
+	var first := true
+	var stack: Array = [[node, xf]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var t: Transform3D = item[1]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+			var b: AABB = t * (n as MeshInstance3D).mesh.get_aabb()
+			out = b if first else out.merge(b)
+			first = false
+		for ch in n.get_children():
+			if ch is Node3D:
+				stack.append([ch, t * (ch as Node3D).transform])
+			else:
+				stack.append([ch, t])
+	return out
+
+
+## Modelin en yüksek köşe noktası (ebeveyn uzayında). Asa ucu genelde burasıdır.
+static func _highest_point(model: Node3D) -> Vector3:
+	var best := Vector3(0, -INF, 0)
+	var stack: Array = [[model, model.transform]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var n: Node = item[0]
+		var t: Transform3D = item[1]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+			var mesh: Mesh = (n as MeshInstance3D).mesh
+			for si in mesh.get_surface_count():
+				var verts: PackedVector3Array = mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+				for v in verts:
+					var w: Vector3 = t * v
+					if w.y > best.y:
+						best = w
+		for ch in n.get_children():
+			if ch is Node3D:
+				stack.append([ch, t * (ch as Node3D).transform])
+			else:
+				stack.append([ch, t])
+	return best if best.y > -INF else Vector3(0.9, 3.4, 0)
+
+
 # MARK: Tanrı, tapınak ve geçit
 
 ## Döndürülen düğümde "StaffTip" bulunur (şimşeğin çıktığı yer).
@@ -325,12 +391,24 @@ static func make_god() -> Node3D:
 	var root := Node3D.new()
 	var model := custom("god")
 	if model != null:
+		_fit_model(model, GOD_HEIGHT, GOD_YAW_DEG)
 		root.add_child(model)
 		if root.find_child("StaffTip", true, false) == null:
 			var t := Marker3D.new()
 			t.name = "StaffTip"
-			t.position = Vector3(0.9, 3.4, 0)
+			t.position = _highest_point(model)
 			root.add_child(t)
+		if root.find_child("Bolt", true, false) == null:
+			# asa ucundaki parıltı (yer tutucudaki gibi); oyun bunu nabız gibi büyütüp küçültür
+			var orb := Node3D.new()
+			orb.name = "Bolt"
+			orb.position = (root.get_node("StaffTip") as Node3D).position + Vector3(0, -0.35, 0)
+			var light := OmniLight3D.new()
+			light.light_color = Color(0.3, 0.95, 1.0)
+			light.light_energy = 1.4
+			light.omni_range = 2.5
+			orb.add_child(light)
+			root.add_child(orb)
 		return root
 
 	# Deniz tanrısı: yaşlı ama kaslı, Karadenizli balıkçı amca.
