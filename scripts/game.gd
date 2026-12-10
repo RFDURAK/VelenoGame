@@ -459,6 +459,7 @@ func _build_world() -> void:
 	god = Models.make_god()
 	god.position = to3d(GOD_POS, TEMPLE_TOP)
 	god.scale = Vector3.ONE * 1.3
+	god.rotation.y = PI   # yüzü kameraya dönük
 	add_child(god)
 	staff_tip = god.find_child("StaffTip", true, false) as Node3D
 	god_bolt = god.find_child("Bolt", true, false) as Node3D
@@ -1704,8 +1705,11 @@ func _apply_view(k: float) -> void:
 	view_k = k
 	var game_target := Vector3(0, 0, -1.85)
 	var home_target := to3d(GOD_POS + Vector2(0, 95), TEMPLE_TOP)
-	camera.size = lerpf(10.8, 7.2, k)
-	camera.position = game_target.lerp(home_target, k) + cam_offset
+	camera.size = lerpf(10.8, 6.4, k)
+	var pitch := deg_to_rad(lerpf(60.0, 32.0, k))
+	var tgt := game_target.lerp(home_target + Vector3(0, 1.6, 0), k)
+	camera.position = tgt + Vector3(0, sin(pitch), cos(pitch)) * 30.0
+	camera.look_at(tgt, Vector3.UP)
 
 
 # MARK: Dokunma
