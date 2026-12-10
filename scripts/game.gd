@@ -32,9 +32,11 @@ const GOD_POS := Vector2(195, 22)
 const PX := 40.0                       # 1 birim = 40 piksel
 const CENTER := Vector2(195, 422)
 const WATER_Y := 0.9                   # su yüzeyi yüksekliği
-const SWIM_Y := 0.4                    # balıkların yüzdüğü derinlik
+const SWIM_Y := 0.5                    # balıkların yüzdüğü derinlik
 const PILLAR_TOP := 1.15               # olta sütunlarının üstü
 const TEMPLE_TOP := 1.5
+const CREATURE_SCALE := 1.6         # yer tutucu modeller için görünür boy çarpanı
+const TOWER_SCALE := 1.35
 
 const COLOR_PINK := Color(1.0, 0.45, 0.65)
 
@@ -281,7 +283,7 @@ func _build_world() -> void:
 	env.background_color = Color(0.1, 0.35, 0.5)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.65, 0.8, 0.9)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -289,7 +291,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.light_energy = 1.25
+	sun.light_energy = 1.1
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
@@ -366,6 +368,7 @@ func _build_world() -> void:
 	add_child(temple)
 	god = Models.make_god()
 	god.position = to3d(GOD_POS, TEMPLE_TOP)
+	god.scale = Vector3.ONE * 1.3
 	add_child(god)
 	staff_tip = god.find_child("StaffTip", true, false) as Node3D
 	var gate := Models.make_gate()
@@ -770,7 +773,7 @@ func build(kind: String, spot: int) -> void:
 	var t := Tower.new(kind, spot, SPOT_POSITIONS[spot])
 	t.node = Models.make_tower(kind, t.data)
 	t.node.position = to3d(t.pos, PILLAR_TOP)
-	t.node.scale = Vector3.ONE * 0.2
+	t.node.scale = Vector3.ONE * 0.2 * TOWER_SCALE
 	actors.add_child(t.node)
 	t.fisher = t.node.get_node("Fisher") as Node3D
 	t.tip = t.fisher.find_child("RodTip", true, false) as Node3D
@@ -1103,7 +1106,7 @@ func _sync_visuals(dt: float) -> void:
 				_:
 					sc = 1.0 - 0.9 * k
 		c.node.position = to3d(c.pos, h)
-		c.node.scale = Vector3.ONE * maxf(sc, 0.01)
+		c.node.scale = Vector3.ONE * maxf(sc * CREATURE_SCALE, 0.01)
 		if not c.dying:
 			c.model.rotation.y = lerp_angle(c.model.rotation.y, _yaw(c.dir), minf(1.0, dt * 10.0))
 		if c.kind == "yengec":
@@ -1126,7 +1129,7 @@ func _sync_visuals(dt: float) -> void:
 			c.sat_bar.position.y = 1.0 if c.max_hp <= 1 else 1.12
 
 	for t in towers:
-		t.node.scale = Vector3.ONE * (0.2 + 0.8 * t.grow)
+		t.node.scale = Vector3.ONE * (0.2 + 0.8 * t.grow) * TOWER_SCALE
 
 	# yemler ve misinalar
 	line_mesh.clear_surfaces()
@@ -1240,7 +1243,7 @@ func cast_lightning(p: Vector2) -> void:
 	actors.add_child(omni)
 	effects.append(light)
 
-	flash_rect.color = Color(1, 1, 1, 0.45)
+	flash_rect.color = Color(1, 1, 1, 0.25)
 	_ring(p, Cfg.LIGHTNING_RADIUS, Color(0.7, 0.88, 1.0, 0.9), 0.5)
 	_shake(0.35)
 
@@ -1430,11 +1433,11 @@ func _run_demo(dt: float) -> void:
 		throw_bait(leader.pos)
 	if not take_shots and leader != null and lightning_cd <= 0.0 and _living_count() >= 4 and demo_clock > 10.0:
 		cast_lightning(leader.pos)
+	if take_shots and leader != null and demo_clock >= 32.8 and demo_clock - dt < 32.8:
+		lightning_cd = 0.0
+		cast_lightning(leader.pos)
 	if take_shots and shot_times.size() > 0 and demo_clock >= shot_times[0]:
 		var shot_name := "t%d" % int(shot_times.pop_front())
-		if leader != null:
-			lightning_cd = 0.0
-			cast_lightning(leader.pos)
 		_take_shot(shot_name, shot_times.is_empty())
 	if demo_log_clock >= 5.0:
 		demo_log_clock = 0.0
