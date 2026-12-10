@@ -409,7 +409,7 @@ func _build_world() -> void:
 	add_child(Models.part(_plane(Vector2(40, 50)), seabed_mat, Vector3(0, -0.02, -2)))
 
 	# kum koridor
-	var sand := Models.mat(Color(0.93, 0.76, 0.48))
+	var sand := Models.mat(Color(0.98, 0.85, 0.58))
 	var sand_edge := Models.mat(Color(0.62, 0.48, 0.3))
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])

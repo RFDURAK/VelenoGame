@@ -38,7 +38,7 @@ void vertex() {
 
 void fragment() {
 	float paint = (noise(world_pos * 3.0) - 0.5) * 2.0 * paint_strength;
-	float ao = mix(0.72, 1.0, smoothstep(0.0, ao_height, world_pos.y));
+	float ao = mix(0.84, 1.0, smoothstep(0.0, ao_height, world_pos.y));
 	vec3 base = albedo.rgb * (1.0 + paint) * ao;
 	ALBEDO = base;
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
