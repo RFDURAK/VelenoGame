@@ -1226,8 +1226,8 @@ func cast_lightning(p: Vector2) -> void:
 		var q := start.lerp(end, t)
 		if i < segments:
 			q += Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.3, 0.3))
-		_bolt_segment(bolt.node, prev, q, 0.07, core)
-		_bolt_segment(bolt.node, prev, q, 0.22, glow)
+		_bolt_segment(bolt.node, prev, q, 0.12, core)
+		_bolt_segment(bolt.node, prev, q, 0.38, glow)
 		prev = q
 	effects.append(bolt)
 

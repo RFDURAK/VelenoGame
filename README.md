@@ -14,9 +14,9 @@ Tasarım dokümanı: https://claude.ai/artifact/6nb6Fyk2YY6jN8MXek4QQ4
 - Can (20) ve altın (250 başlangıç, öldürme ödülü, dalga bonusu). Oltalar %70 iadeyle toplanabilir.
 - **Şimşek asası:** butona bas, koridorda bir yere dokun. Alan hasarı + kısa sersemletme, 30 sn bekleme.
 - **Yem at:** butona bas, koridorda bir yere dokun. Canlılar yem yığınında durup yer; doyma çubuğu (pembe) dolan canlı çatlar. Stok 3, her 8 sn'de 1 yenilenir.
-- Görseller placeholder (basit şekiller).
+- **3D görünüm:** eğik kamera, ışık ve gölge, sığ lagün suyu, kum koridor, kayalar ve mercanlar. Canlılar, oltacılar, tanrı ve tapınak şimdilik basit şekillerden yapılmış low-poly yer tutucular; `models/` klasörüne aynı isimle `.glb` koyunca gerçek model kullanılır (bkz. `models/README.md`).
 
-Tüm denge sayıları `scripts/config.gd` dosyasında.
+Tüm denge sayıları `scripts/config.gd`, 3D sahne ve oyun `scripts/game.gd`, yer tutucu modeller `scripts/models.gd` dosyasında.
 
 ## Bilgisayarda (Windows) oynamak
 
@@ -24,6 +24,11 @@ Tüm denge sayıları `scripts/config.gd` dosyasında.
 2. GitHub'da depo sayfasında **Code > Download ZIP** ile projeyi indirip bir klasöre aç (ya da `git clone`).
 3. Godot açılınca **Import** de, klasördeki `project.godot` dosyasını seç.
 4. Proje açılınca sağ üstteki ▶ (F5) ile oyna. Fare tıklaması dokunma gibi çalışır.
+
+### Yeni sürümü almak
+
+- ZIP ile indirdiysen: Godot'u kapat, eski klasörü sil (ya da yeniden adlandır), GitHub'da doğru dalı seçip **Code > Download ZIP** ile tekrar indir, aynı yere aç ve Godot'ta yeniden Import et.
+- Git kullanıyorsan: klasörde `git pull` yeterli.
 
 ## Telefonda (Android) oynamak
 
