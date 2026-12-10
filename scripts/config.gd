@@ -3,7 +3,7 @@ extends RefCounted
 
 const SCENE_SIZE := Vector2(390, 844)
 const STARTING_LIVES := 20
-const STARTING_GOLD := 250
+const STARTING_GOLD := 210
 const SELL_REFUND_RATE := 0.7
 
 # Şimşek asası: alandaki tüm canlıları yakalar (kurallar sonra belirlenecek)
@@ -31,10 +31,10 @@ const TOWERS := {
 ## Su canlıları. Canları yok: bir başarılı atışta yakalanırlar.
 ## satiety: kaç saniye yem yerse çatlar
 const CREATURES := {
-	"hamsi":    {"title": "Hamsi",      "speed": 55.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "color": Color(0.45, 0.62, 0.9)},
-	"istavrit": {"title": "İstavrit",   "speed": 105.0, "reward": 6,  "satiety": 4.0, "jumps": false, "color": Color(0.3, 0.78, 0.4)},
-	"yengec":   {"title": "Yengeç",     "speed": 32.0,  "reward": 12, "satiety": 6.0, "jumps": false, "color": Color(0.90, 0.35, 0.25)},
-	"ucan":     {"title": "Uçan balık", "speed": 75.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "color": Color(0.2, 0.45, 1.0)},
+	"hamsi":    {"title": "Hamsi",      "speed": 62.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "color": Color(0.45, 0.62, 0.9)},
+	"istavrit": {"title": "İstavrit",   "speed": 115.0, "reward": 6,  "satiety": 4.0, "jumps": false, "color": Color(0.3, 0.78, 0.4)},
+	"yengec":   {"title": "Yengeç",     "speed": 37.0,  "reward": 12, "satiety": 6.0, "jumps": false, "color": Color(0.90, 0.35, 0.25)},
+	"ucan":     {"title": "Uçan balık", "speed": 85.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "color": Color(0.2, 0.45, 1.0)},
 }
 
 ## Yakalama tablosu: her atışta tutma ihtimali (yüzde). 0 = bu olta o canlıyı tutamaz.

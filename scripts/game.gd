@@ -312,7 +312,7 @@ func _build_world() -> void:
 	env.background_color = Color(0.06, 0.25, 0.38)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.6, 0.78, 0.95)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_energy = 0.32
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env

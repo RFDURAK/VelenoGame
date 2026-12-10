@@ -3,8 +3,8 @@ shader_type spatial;
 
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform float emission_strength = 0.0;
-uniform float rim_strength = 0.35;
-uniform float shade_floor = 0.45;
+uniform float rim_strength = 0.22;
+uniform float shade_floor = 0.38;
 
 void fragment() {
 	ALBEDO = albedo.rgb;
@@ -19,5 +19,5 @@ void light() {
 	float lit = smoothstep(-0.05, 0.05, ndl);
 	float shade = mix(shade_floor, 1.0, lit * ATTENUATION);
 	float top = smoothstep(0.55, 0.62, ndl) * 0.15 * ATTENUATION;
-	DIFFUSE_LIGHT += (shade + top) * LIGHT_COLOR / PI * 0.9;
+	DIFFUSE_LIGHT += (shade + top) * LIGHT_COLOR / PI * 0.62;
 }
