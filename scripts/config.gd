@@ -6,7 +6,7 @@ const STARTING_LIVES := 20
 const STARTING_GOLD := 210
 const SELL_REFUND_RATE := 0.7
 
-# Şimşek asası: alandaki tüm canlıları yakalar (kurallar sonra belirlenecek)
+# Girdap (asa yeteneği): alandaki tüm canlıları içine çeker ve yakalar (kurallar sonra belirlenecek)
 const LIGHTNING_COOLDOWN := 30.0
 const LIGHTNING_RADIUS := 75.0
 const LIGHTNING_STUN := 1.2

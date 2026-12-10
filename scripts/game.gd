@@ -12,10 +12,11 @@ const AudioBank = preload("res://scripts/audio.gd")
 const WaterShader = preload("res://shaders/water.gdshader")
 const SeabedShader = preload("res://shaders/seabed.gdshader")
 const VignetteShader = preload("res://shaders/vignette.gdshader")
+const WhirlShader = preload("res://shaders/whirlpool.gdshader")
 const UIIcon = preload("res://scripts/ui_icon.gd")
 const UISkin = preload("res://scripts/ui_skin.gd")
 const INK := Color(0.07, 0.09, 0.2)      # kalın çizgi / yazı kenarı rengi
-const EMOTES := [["smile", "Harika!"], ["laugh", "Hahaha!"], ["angry", "Grr!"], ["wow", "Vay!"]]
+const EMOTES := [["smile", "Aferin uşağum!"], ["laugh", "Hahaha!"], ["angry", "Ula!"], ["wow", "Hayda!"]]
 const CATCH_LINES := ["Yakaladım!", "Hop!", "Süper!", "Oh be!", "Bir tane daha!"]
 
 # MARK: Harita (piksel koordinatı, y aşağı doğru artar)
@@ -353,7 +354,7 @@ func start_round(live_ids: Array) -> void:
 	_refresh_panel()
 	_update_hud()
 	show_toast("Sütunlara olta kur, sonra dalgayı başlat!")
-	_god_say("Geçide kimse giremez!", "smile", true)
+	_god_say("Hayde uşaklar, geçide kimse girmeyecek!", "smile", true)
 
 
 # MARK: 3D dünya
@@ -1010,7 +1011,7 @@ func _refresh_panel() -> void:
 	tower_btns = []
 
 	if armed != "":
-		hint_label.text = "Şimşek için koridora dokun" if armed == "lightning" else "Yemi atmak için koridora dokun"
+		hint_label.text = "Girdap için koridora dokun" if armed == "lightning" else "Yemi atmak için koridora dokun"
 		_make_button("İptal", Color(0.85, 0.35, 0.35), Vector2(160, 60), func():
 			armed = ""
 			_refresh_panel(), null, 18)
@@ -1038,10 +1039,10 @@ func _refresh_panel() -> void:
 			_refresh_panel(), null, 17)
 	else:
 		hint_label.text = "Boş bir sütuna dokunup olta kur"
-		lightning_btn = _make_button("Şimşek", Color(0.45, 0.4, 0.95), Vector2(120, 66), func():
+		lightning_btn = _make_button("Girdap", Color(0.2, 0.7, 0.85), Vector2(120, 66), func():
 			_clear_selection()
 			armed = "lightning"
-			_refresh_panel(), null, 15, "bolt")
+			_refresh_panel(), null, 15, "whirl")
 		bait_btn = _make_button("Yem", Color(1.0, 0.5, 0.45), Vector2(120, 66), func():
 			_clear_selection()
 			armed = "bait"
@@ -1070,7 +1071,7 @@ func _update_buttons() -> void:
 		if lightning_cd > 0.0:
 			_set_btn(lightning_btn, "%d sn" % int(ceil(lightning_cd)), false)
 		else:
-			_set_btn(lightning_btn, "Şimşek", true)
+			_set_btn(lightning_btn, "Girdap", true)
 	if bait_btn:
 		_set_btn(bait_btn, "Yem %d/%d" % [bait_stock, Cfg.BAIT_STOCK_MAX], bait_stock > 0)
 	if wave_btn:
@@ -1886,7 +1887,7 @@ func _check_wave_end() -> void:
 		end_game(true)
 	else:
 		show_toast("Dalga %d bitti! +%d altın" % [next_wave, bonus_gold])
-		_god_say("Harika iş!", "laugh", true)
+		_god_say("Aferin uşaklar, horon tepeyrum!", "laugh", true)
 
 
 # MARK: Oyun döngüsü
@@ -2017,7 +2018,13 @@ func _update_dying(dt: float) -> void:
 			c.death_t += dt
 			if c.death_type == "caught":
 				c.pos = c.pos.lerp(c.death_to, minf(1.0, dt * 8.0))
-			if c.death_t < 0.4:
+			elif c.death_type == "whirl":
+				var rel: Vector2 = c.pos - c.death_to
+				rel = rel.rotated(dt * 7.0) * maxf(0.0, 1.0 - dt * 2.2)
+				c.pos = c.death_to + rel
+				c.dir = rel.orthogonal().normalized() if rel.length() > 0.1 else c.dir
+			var life := 1.1 if c.death_type == "whirl" else 0.4
+			if c.death_t < life:
 				alive.append(c)
 			else:
 				c.node.queue_free()
@@ -2040,7 +2047,7 @@ func _reach_gate(c: Creature) -> void:
 	lives -= 1
 	_shake(0.25)
 	god_shake = 0.5
-	_god_say("Grr! Biri geçti!" if randf() < 0.5 else "Olamaz!", "angry")
+	_god_say("Ula, kaçti bu!" if randf() < 0.5 else "Ha bu da oldi mi?", "angry")
 	audio.play("gate", -2.0)
 	_particles(to3d(c.pos, 1.0), Color(1.0, 0.35, 0.3, 0.9), 14, 2.5, 0.5, 2.0, 1.4)
 	_glow(to3d(c.pos, 1.0), Color(1.0, 0.3, 0.25, 0.9), 2.4, 0.4)
@@ -2183,6 +2190,11 @@ func _sync_visuals(dt: float) -> void:
 					sc = 1.0 - 0.7 * k
 				"burst":
 					sc = 1.0 + 1.0 * k if k < 0.6 else maxf(0.01, (1.0 - k) * 4.0)
+				"whirl":
+					var wk2 := clampf(c.death_t / 1.1, 0.0, 1.0)
+					h = lerpf(h, SWIM_Y - 0.9, wk2 * wk2)
+					sc = 1.0 - 0.8 * wk2
+					c.model.rotation.y += dt * 12.0
 				_:
 					sc = 1.0 - 0.9 * k
 		c.spawn_t = minf(1.0, c.spawn_t + dt * 3.0)
@@ -2304,13 +2316,13 @@ func _update_piles(dt: float) -> void:
 func _burst(c: Creature) -> void:
 	_god_kill(c, "Çatladı!", "pop")
 	if randf() < 0.4:
-		_god_say("Doydun mu?", "laugh")
+		_god_say("Doydun mi da?", "laugh")
 	_ring(c.pos, 30.0, COLOR_PINK, 0.35)
 	_particles(to3d(c.pos, SWIM_Y + 0.3), COLOR_PINK, 20, 3.0, 0.6, 3.0, 1.3)
 	_glow(to3d(c.pos, SWIM_Y + 0.4), Color(1.0, 0.5, 0.7, 0.9), 1.8, 0.35)
 
 
-# MARK: Şimşek asası
+# MARK: Girdap (asa yeteneği)
 
 func cast_lightning(p: Vector2) -> void:
 	if lightning_cd > 0.0:
@@ -2318,39 +2330,35 @@ func cast_lightning(p: Vector2) -> void:
 	lightning_cd = Cfg.LIGHTNING_COOLDOWN
 	god_hop = 0.5
 	if randf() < 0.5:
-		_god_say("Hah!", "wow")
+		_god_say("Gel bakalum gel!", "wow")
 
 	var start := staff_tip.global_position if staff_tip else to3d(GOD_POS, 5.0)
-	var end := to3d(p, 0.2)
-	var bolt := Fx.new()
-	bolt.type = "bolt"
-	bolt.duration = 0.45
-	bolt.node = Node3D.new()
-	actors.add_child(bolt.node)
-	var core := Models.unshaded(Color(1, 1, 1, 1))
-	var glow := Models.unshaded(Color(0.55, 0.8, 1.0, 0.55))
-	bolt.materials = [core, glow]
-	var prev := start
-	var segments := 10
-	for i in range(1, segments + 1):
-		var t := float(i) / segments
-		var q := start.lerp(end, t)
-		if i < segments:
-			q += Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.3, 0.3))
-		_bolt_segment(bolt.node, prev, q, 0.12, core)
-		_bolt_segment(bolt.node, prev, q, 0.38, glow)
-		if i == 4 or i == 7:
-			var fork := q + Vector3(randf_range(-0.9, 0.9), -0.8, randf_range(-0.5, 0.5))
-			_bolt_segment(bolt.node, q, fork, 0.06, core)
-			_bolt_segment(bolt.node, q, fork, 0.2, glow)
-		prev = q
-	effects.append(bolt)
+
+	# girdap diski
+	var fx := Fx.new()
+	fx.type = "whirl"
+	fx.duration = 1.8
+	fx.radius = Cfg.LIGHTNING_RADIUS * 1.25 / PX
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	q.orientation = PlaneMesh.FACE_Y
+	var wm := ShaderMaterial.new()
+	wm.shader = WhirlShader
+	fx.materials = [wm]
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = wm
+	mi.position = to3d(p, WATER_Y + 0.06)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.node = mi
+	actors.add_child(mi)
+	effects.append(fx)
 
 	var light := Fx.new()
 	light.type = "light"
-	light.duration = 0.5
+	light.duration = 0.8
 	var omni := OmniLight3D.new()
-	omni.light_color = Color(0.7, 0.85, 1.0)
+	omni.light_color = Color(0.3, 0.9, 1.0)
 	omni.light_energy = 8.0
 	omni.omni_range = 6.0
 	omni.position = to3d(p, 1.5)
@@ -2358,20 +2366,20 @@ func cast_lightning(p: Vector2) -> void:
 	actors.add_child(omni)
 	effects.append(light)
 
-	flash_rect.color = Color(0.85, 0.92, 1, 0.3)
-	_ring(p, Cfg.LIGHTNING_RADIUS, Color(0.7, 0.88, 1.0, 0.9), 0.5)
-	_particles(to3d(p, 0.6), Color(0.8, 0.92, 1.0, 1.0), 30, 4.5, 0.6, 4.0, 1.2, 180.0, true)
-	_glow(to3d(p, 1.2), Color(0.6, 0.85, 1.0, 1.0), 5.0, 0.5)
-	_glow(start, Color(0.8, 0.95, 1.0, 1.0), 2.0, 0.4)
-	_shockwave(p, Cfg.LIGHTNING_RADIUS * 1.2, Color(0.7, 0.9, 1.0, 1.0), 0.55)
-	_particles(to3d(p, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 24, 3.0, 0.7, 6.0, 1.5, 35.0)
-	_shake(0.35)
-	audio.play("thunder", 0.0)
+	flash_rect.color = Color(0.6, 0.95, 1, 0.22)
+	_glow(start, Color(0.3, 0.95, 1.0, 1.0), 2.2, 0.5)
+	_glow(to3d(p, 1.0), Color(0.3, 0.9, 1.0, 0.9), 4.0, 0.6)
+	_shockwave(p, Cfg.LIGHTNING_RADIUS * 1.3, Color(0.5, 0.95, 1.0, 1.0), 0.6)
+	_particles(to3d(p, WATER_Y), Color(0.9, 1.0, 1.0, 0.95), 36, 3.5, 0.9, 5.0, 1.4, 30.0)
+	_particles(to3d(p, 0.8), Color(0.4, 0.95, 1.0, 1.0), 20, 3.0, 0.7, 1.0, 1.0, 180.0, true)
+	_shake(0.25)
+	audio.play("whirl", 0.0)
 
 	for c in creatures:
 		if not c.dying and c.pos.distance_to(p) <= Cfg.LIGHTNING_RADIUS:
-			c.stun_timer = Cfg.LIGHTNING_STUN
-			_god_kill(c, "Şimşek!")
+			_god_kill(c, "Girdap!")
+			c.death_type = "whirl"
+			c.death_to = p
 
 
 func _bolt_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, material: Material) -> void:
@@ -2476,6 +2484,13 @@ func _update_effects(dt: float) -> void:
 				(fx.materials[1] as StandardMaterial3D).albedo_color.a = (1.0 - k) * 0.55
 			"light":
 				(fx.node as OmniLight3D).light_energy = 8.0 * (1.0 - k)
+			"whirl":
+				var wk: float = minf(1.0, fx.t / 0.3) * minf(1.0, (fx.duration - fx.t) / 0.5)
+				var ws: float = fx.radius * (0.6 + 0.4 * minf(1.0, fx.t / 0.3))
+				fx.node.scale = Vector3(ws, 1, ws)
+				var wsm := fx.materials[0] as ShaderMaterial
+				wsm.set_shader_parameter("fade", wk)
+				wsm.set_shader_parameter("spin", fx.t * 9.0)
 			"glow":
 				var gs: float = fx.radius * (0.5 + 0.7 * sqrt(k))
 				fx.node.scale = Vector3(gs, gs, gs)
@@ -2535,7 +2550,7 @@ func end_game(won: bool) -> void:
 	profile.save()
 	audio.play("win" if won else "lose")
 
-	_god_say("Geçit güvende!" if won else "Bir dahakine...", "laugh" if won else "sad", true)
+	_god_say("Helal olsun uşaklar!" if won else "Ula, bir dahakine!", "laugh" if won else "sad", true)
 	var box := _open_screen("Geçit korundu!" if won else "Geçit düştü", 470, Color(0.3, 0.78, 0.45) if won else Color(0.9, 0.4, 0.4))
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER

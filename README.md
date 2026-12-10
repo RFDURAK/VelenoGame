@@ -15,7 +15,7 @@ Tasarım dokümanı: https://claude.ai/artifact/6nb6Fyk2YY6jN8MXek4QQ4
 - **Günlük ödül:** 7 günlük seri; elmas ve canlı yem verir. Bir gün atlanırsa seri baştan başlar.
 - **Elmas:** Kazanınca yıldız sayısına göre 10/20/30, kaybedince 3 elmas.
 - Tek harita, 6 dalga; 4 su canlısı: Hamsi, İstavrit, Yengeç, Uçan balık. 5 olta: LRF, Surf, Spin, Jig, Aji.
-- **Şimşek asası:** butona bas, koridorda bir yere dokun; alandaki canlıları yakalar, 30 sn bekleme.
+- **Girdap (üç çatallı asa):** butona bas, koridorda bir yere dokun; alandaki canlılar girdaba çekilip yakalanır, 30 sn bekleme.
 - **Yem at:** canlılar yem yığınında durup yer; doyma çubuğu dolan canlı çatlar. Stok 3, her 8 sn'de 1 yenilenir.
 - **Görünüm:** 3D eğik kamera, çizgi film tarzı (toon) gölgelendirme ve dış hatlar, detaylı yer tutucu modeller, parçacık efektleri (su sıçraması, yakalama, şimşek, kabarcıklar), sallanan yosunlar.
 - **Sesler:** Atış, suya düşme, yakalama, kaçırma, şimşek, para, dalga, kazanma/kaybetme efektleri, deniz ambiyansı ve basit müzik. Hepsi kodla üretiliyor; `sounds/<isim>.wav` veya `.ogg` koyunca gerçek ses kullanılır (isimler `scripts/audio.gd` içinde).

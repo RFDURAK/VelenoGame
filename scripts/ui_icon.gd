@@ -169,6 +169,16 @@ func _draw() -> void:
 			draw_circle(c + Vector2(-s * 0.1, -s * 0.08), s * 0.07, Color(1, 1, 1, 0.7))
 		"star_empty":
 			_poly(_star_points(c + Vector2(0, s * 0.03), s * 0.45), Color(0.25, 0.3, 0.45))
+		"whirl":
+			var pts := PackedVector2Array()
+			for i in 60:
+				var t := float(i) / 59.0
+				var a := t * TAU * 2.6
+				var rr := s * (0.06 + 0.38 * t)
+				pts.append(c + Vector2(cos(a), sin(a) * 0.8) * rr)
+			draw_polyline(pts, outline, 8.0, true)
+			draw_polyline(pts, Color(0.45, 0.95, 1.0), 4.5, true)
+			draw_circle(c, s * 0.07, Color(0.1, 0.3, 0.5))
 		"wave":
 			for i in 3:
 				var y := s * (0.3 + i * 0.22)

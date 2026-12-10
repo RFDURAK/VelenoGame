@@ -19,7 +19,7 @@ var muted := false
 func _ready() -> void:
 	var gen := {
 		"cast": _cast, "splash": _splash, "catch": _catch, "miss": _miss, "coin": _coin,
-		"thunder": _thunder, "pop": _pop, "gate": _gate, "click": _click, "wave": _wave_horn,
+		"thunder": _thunder, "whirl": _whirl, "pop": _pop, "gate": _gate, "click": _click, "wave": _wave_horn,
 		"win": _win, "lose": _lose,
 	}
 	for key in gen.keys():
@@ -178,6 +178,25 @@ func _thunder() -> PackedFloat32Array:
 		var crack := n * exp(-t * 40.0) * 0.9
 		var rumble := lp2 * 9.0 * exp(-t * 2.2) * (0.7 + 0.3 * sin(t * 23.0))
 		a[i] = crack + rumble
+	return a
+
+
+## Girdap: yükselip alçalan filtreli su uğultusu + kabarcık şıpırtıları
+func _whirl() -> PackedFloat32Array:
+	var a := _buf(1.6)
+	var lp := 0.0
+	var bp := 0.0
+	for i in a.size():
+		var t := float(i) / RATE
+		var n := randf_range(-1, 1)
+		var cut := 0.02 + 0.12 * (0.5 + 0.5 * sin(t * 9.0 + t * t * 6.0))
+		lp += cut * (n - lp)
+		bp += 0.3 * (lp - bp)
+		var env := minf(1.0, t * 6.0) * exp(-maxf(0.0, t - 0.9) * 4.0)
+		var bubble := 0.0
+		if randf() < 0.002:
+			bubble = 0.6
+		a[i] = (lp - bp * 0.5) * 2.2 * env + sin(TAU * (90.0 + 40.0 * sin(t * 5.0)) * t) * 0.25 * env + bubble * env
 	return a
 
 

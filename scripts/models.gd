@@ -333,56 +333,111 @@ static func make_god() -> Node3D:
 			root.add_child(t)
 		return root
 
-	var robe := omat(Color(0.12, 0.32, 0.75))
-	var robe_light := omat(Color(0.25, 0.5, 0.9))
-	var cape := omat(Color(0.55, 0.12, 0.2))
-	var gold := omat(Color(1.0, 0.78, 0.25))
-	var skin := omat(Color(0.95, 0.78, 0.62))
-	var white := omat(Color(0.97, 0.97, 1.0))
-	# pelerin (arkada)
-	root.add_child(part(cylinder(0.45, 0.85, 1.7, 12), cape, Vector3(0, 0.9, 0.12), Vector3(-6, 0, 0), Vector3(1, 1, 0.6)))
-	# elbise ve kemer
-	root.add_child(part(cylinder(0.32, 0.72, 1.55, 14), robe, Vector3(0, 0.78, 0)))
-	root.add_child(part(cylinder(0.2, 0.5, 1.2, 14), robe_light, Vector3(0, 0.62, -0.18), Vector3.ZERO, Vector3(0.7, 1, 0.5)))
-	root.add_child(part(cylinder(0.75, 0.75, 0.12, 14), gold, Vector3(0, 0.06, 0)))
-	root.add_child(part(cylinder(0.36, 0.36, 0.1, 14), gold, Vector3(0, 1.3, 0)))
-	# omuzluklar
-	for s in [-1.0, 1.0]:
-		root.add_child(part(sphere(0.18), gold, Vector3(s * 0.4, 1.5, 0), Vector3.ZERO, Vector3(1, 0.7, 1)))
-	# kollar ve eller
-	root.add_child(part(capsule(0.1, 0.7), skin, Vector3(-0.52, 1.18, -0.05), Vector3(0, 0, -20)))
-	root.add_child(part(capsule(0.1, 0.65), skin, Vector3(0.62, 1.3, -0.05), Vector3(0, 0, 50)))
-	root.add_child(part(sphere(0.1), skin, Vector3(0.88, 1.5, -0.05)))
-	# kafa, saç, sakal, taç
-	root.add_child(part(sphere(0.3), skin, Vector3(0, 1.92, 0)))
-	root.add_child(part(sphere(0.32), white, Vector3(0, 2.02, 0.08), Vector3.ZERO, Vector3(1.05, 0.8, 1.0)))
-	root.add_child(part(sphere(0.3), white, Vector3(0, 1.7, -0.1), Vector3.ZERO, Vector3(0.95, 1.25, 0.75)))
-	for s in [-1.0, 1.0]:
-		root.add_child(part(sphere(0.045, 8, 5), mat(Color(0.05, 0.1, 0.3)), Vector3(s * 0.1, 1.96, -0.27)))
-	root.add_child(part(cylinder(0.31, 0.31, 0.08, 14), gold, Vector3(0, 2.22, 0)))
-	for i in 5:
-		var a := deg_to_rad(-60.0 + i * 30.0)
-		root.add_child(part(prism(Vector3(0.12, 0.28, 0.05)), gold, Vector3(sin(a) * 0.28, 2.38, -cos(a) * 0.28)))
-	# asa
-	root.add_child(part(cylinder(0.045, 0.055, 3.0, 8), gold, Vector3(0.9, 1.5, -0.05)))
-	root.add_child(part(torus(0.1, 0.16), gold, Vector3(0.9, 3.0, -0.05), Vector3(90, 0, 0)))
-	var bolt_mat := mat(Color(1.0, 0.92, 0.35), 0.2, 2.5)
-	var bolt := Node3D.new()
-	bolt.name = "Bolt"
-	bolt.position = Vector3(0.9, 3.25, -0.05)
-	bolt.add_child(part(prism(Vector3(0.24, 0.38, 0.08)), bolt_mat, Vector3(0.03, 0.13, 0), Vector3(0, 0, 160)))
-	bolt.add_child(part(prism(Vector3(0.22, 0.38, 0.08)), bolt_mat, Vector3(-0.03, -0.13, 0), Vector3(0, 0, -20)))
-	root.add_child(bolt)
+	# Deniz tanrısı: yaşlı ama kaslı, Karadenizli balıkçı amca.
+	# Balıkçı tulumu (göğüs önlüklü), çıplak kaslı kollar, beyaz saç ve sakal,
+	# altın + turkuaz süsler, parlayan turkuaz üç çatallı asa.
+	var skin := omat(Color(0.78, 0.52, 0.34))
+	var skin_dark := omat(Color(0.66, 0.42, 0.27))
+	var hair := omat(Color(0.96, 0.96, 0.98))
+	var overall := omat(Color(0.08, 0.42, 0.48))
+	var overall_dark := omat(Color(0.05, 0.3, 0.36))
+	var boots := omat(Color(0.16, 0.2, 0.24))
+	var shirt := omat(Color(0.95, 0.93, 0.86))
+	var gold := omat(Color(1.0, 0.76, 0.28))
+	var gem := omat(Color(0.25, 0.95, 0.95), 1.2)
+	var dark := mat(Color(0.08, 0.06, 0.06))
+
+	# çizmeler ve bacaklar (tulum)
+	for sx in [-1.0, 1.0]:
+		root.add_child(part(cylinder(0.17, 0.2, 0.42, 12), boots, Vector3(sx * 0.2, 0.21, 0)))
+		root.add_child(part(cylinder(0.2, 0.2, 0.06, 12), boots, Vector3(sx * 0.2, 0.43, 0)))
+		root.add_child(part(box(Vector3(0.3, 0.12, 0.36)), boots, Vector3(sx * 0.2, 0.06, -0.08)))
+		root.add_child(part(capsule(0.19, 0.6), overall, Vector3(sx * 0.2, 0.72, 0)))
+	# gövde: tulumun içinde göbekli, geniş gövde
+	root.add_child(part(cylinder(0.5, 0.44, 0.75, 16), overall, Vector3(0, 1.22, 0)))
+	root.add_child(part(sphere(0.48, 16, 9), overall, Vector3(0, 1.0, -0.03), Vector3.ZERO, Vector3(1, 0.8, 1)))
+	# atlet (tulumun üstünden görünen göğüs ve omuz kısmı)
+	root.add_child(part(cylinder(0.42, 0.5, 0.34, 16), shirt, Vector3(0, 1.73, 0)))
+	root.add_child(part(sphere(0.43, 16, 9), shirt, Vector3(0, 1.88, 0), Vector3.ZERO, Vector3(1.15, 0.45, 0.9)))
+	# tulumun göğüs önlüğü, askılar, altın düğmeler, turkuaz taş
+	root.add_child(part(box(Vector3(0.56, 0.5, 0.1)), overall, Vector3(0, 1.66, -0.4)))
+	root.add_child(part(box(Vector3(0.4, 0.2, 0.04)), overall_dark, Vector3(0, 1.62, -0.46)))
+	for sx in [-1.0, 1.0]:
+		root.add_child(part(box(Vector3(0.1, 0.06, 0.95)), overall, Vector3(sx * 0.23, 1.98, 0), Vector3(-8, 0, 0)))
+		root.add_child(part(sphere(0.055, 10, 6), gold, Vector3(sx * 0.2, 1.88, -0.46)))
+	root.add_child(part(sphere(0.07, 6, 4), gem, Vector3(0, 1.66, -0.49), Vector3(0, 45, 0), Vector3(1, 1.4, 0.6)))
+	root.add_child(part(cylinder(0.51, 0.51, 0.08, 16), gold, Vector3(0, 0.88, 0)))
+
+	# kaslı kollar (omuz, pazı, ön kol, yumruk) + altın kolluk ve turkuaz taş
+	for sx in [-1.0, 1.0]:
+		root.add_child(part(sphere(0.21, 12, 8), skin, Vector3(sx * 0.55, 1.86, 0)))
+	# sol kol: bele dayalı
+	root.add_child(part(capsule(0.15, 0.55), skin, Vector3(-0.72, 1.6, 0.02), Vector3(0, 0, -25)))
+	root.add_child(part(sphere(0.17, 12, 8), skin_dark, Vector3(-0.73, 1.62, -0.08), Vector3.ZERO, Vector3(1, 1.2, 0.9)))
+	root.add_child(part(torus(0.14, 0.2), gold, Vector3(-0.76, 1.48, 0.02), Vector3(0, 0, -25)))
+	root.add_child(part(sphere(0.05, 6, 4), gem, Vector3(-0.8, 1.49, -0.15)))
+	root.add_child(part(capsule(0.14, 0.5), skin, Vector3(-0.62, 1.2, -0.05), Vector3(0, 0, 45)))
+	root.add_child(part(sphere(0.15, 12, 8), skin, Vector3(-0.47, 1.04, -0.08)))
+	# sağ kol: asayı tutuyor
+	root.add_child(part(capsule(0.15, 0.55), skin, Vector3(0.72, 1.68, -0.05), Vector3(0, 0, 30)))
+	root.add_child(part(sphere(0.17, 12, 8), skin_dark, Vector3(0.72, 1.7, -0.14), Vector3.ZERO, Vector3(1, 1.2, 0.9)))
+	root.add_child(part(torus(0.14, 0.2), gold, Vector3(0.78, 1.55, -0.05), Vector3(0, 0, 30)))
+	root.add_child(part(sphere(0.05, 6, 4), gem, Vector3(0.8, 1.56, -0.2)))
+	root.add_child(part(capsule(0.14, 0.5), skin, Vector3(0.9, 1.5, -0.15), Vector3(-40, 0, -10)))
+	root.add_child(part(sphere(0.16, 12, 8), skin, Vector3(0.95, 1.35, -0.32)))
+
+	# kafa (iri), kulaklar, burun
+	var head := Node3D.new()
+	head.name = "Head"
+	head.position = Vector3(0, 2.32, -0.02)
+	root.add_child(head)
+	head.add_child(part(sphere(0.36, 16, 10), skin, Vector3.ZERO, Vector3.ZERO, Vector3(1, 1.05, 1)))
+	for sx in [-1.0, 1.0]:
+		head.add_child(part(sphere(0.08, 8, 5), skin_dark, Vector3(sx * 0.35, 0.0, 0.02), Vector3.ZERO, Vector3(0.6, 1, 1)))
+	head.add_child(part(sphere(0.1, 10, 6), skin_dark, Vector3(0, -0.02, -0.36), Vector3.ZERO, Vector3(1, 0.9, 1.1)))
+	# gözler: kısık, şakacı; kalın beyaz kaşlar
+	for sx in [-1.0, 1.0]:
+		head.add_child(part(sphere(0.05, 8, 5), dark, Vector3(sx * 0.13, 0.08, -0.32), Vector3.ZERO, Vector3(1, 0.7, 0.6)))
+		head.add_child(part(box(Vector3(0.17, 0.06, 0.08)), hair, Vector3(sx * 0.14, 0.17, -0.31), Vector3(0, 0, sx * -12)))
+	# geriye taranmış beyaz saç ve at kuyruğu
+	head.add_child(part(sphere(0.37, 16, 10), hair, Vector3(0, 0.1, 0.07), Vector3(-10, 0, 0), Vector3(1.02, 0.85, 1.0)))
+	head.add_child(part(sphere(0.12, 10, 6), hair, Vector3(0, 0.3, -0.22), Vector3.ZERO, Vector3(1.6, 0.6, 1)))
+	head.add_child(part(capsule(0.08, 0.4), hair, Vector3(0, -0.05, 0.4), Vector3(-30, 0, 0)))
+	# gür sakal ve bıyık
+	head.add_child(part(sphere(0.3, 14, 8), hair, Vector3(0, -0.24, -0.16), Vector3.ZERO, Vector3(1.05, 1.0, 0.8)))
+	head.add_child(part(prism(Vector3(0.36, 0.34, 0.26)), hair, Vector3(0, -0.5, -0.2), Vector3(180, 0, 0)))
+	for sx in [-1.0, 1.0]:
+		head.add_child(part(capsule(0.05, 0.24), hair, Vector3(sx * 0.1, -0.1, -0.36), Vector3(0, 0, sx * 70)))
+
+	# turkuaz, parlayan üç çatallı asa
+	var glow := omat(Color(0.2, 0.95, 1.0), 1.6)
+	var staff := Node3D.new()
+	staff.name = "Staff"
+	staff.position = Vector3(0.97, 0, -0.32)
+	root.add_child(staff)
+	staff.add_child(part(cylinder(0.045, 0.045, 3.2, 8), glow, Vector3(0, 1.6, 0)))
+	staff.add_child(part(cylinder(0.09, 0.07, 0.12, 10), gold, Vector3(0, 2.92, 0)))
+	staff.add_child(part(prism(Vector3(0.14, 0.55, 0.05)), glow, Vector3(0, 3.45, 0)))
+	for sx in [-1.0, 1.0]:
+		staff.add_child(part(cylinder(0.03, 0.03, 0.3, 6), glow, Vector3(sx * 0.18, 3.05, 0), Vector3(0, 0, sx * -60)))
+		staff.add_child(part(prism(Vector3(0.1, 0.35, 0.04)), glow, Vector3(sx * 0.3, 3.3, 0)))
+	# hilal halkası
+	staff.add_child(part(torus(0.36, 0.42), glow, Vector3(0, 3.1, 0), Vector3(90, 0, 0), Vector3(1, 1, 0.55)))
+	var orb := Node3D.new()
+	orb.name = "Bolt"
+	orb.position = Vector3(0, 3.1, 0)
+	orb.add_child(part(sphere(0.11, 6, 4), gem))
+	staff.add_child(orb)
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.9, 0.5)
-	light.light_energy = 1.5
+	light.light_color = Color(0.3, 0.95, 1.0)
+	light.light_energy = 1.6
 	light.omni_range = 3.0
-	light.position = Vector3(0.9, 3.3, -0.3)
-	root.add_child(light)
+	light.position = Vector3(0, 3.1, -0.3)
+	staff.add_child(light)
 	var t := Marker3D.new()
 	t.name = "StaffTip"
-	t.position = Vector3(0.9, 3.4, -0.05)
-	root.add_child(t)
+	t.position = Vector3(0, 3.7, 0)
+	staff.add_child(t)
 	return root
 
 
