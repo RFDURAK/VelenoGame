@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
 
-uniform vec4 water_color : source_color = vec4(0.06, 0.48, 0.62, 0.28);
+uniform vec4 water_color : source_color = vec4(0.05, 0.4, 0.6, 0.16);
 uniform vec4 foam_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 void vertex() {

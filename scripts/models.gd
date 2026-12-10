@@ -216,7 +216,7 @@ static func make_pillar(top_y: float) -> Node3D:
 	var n := Node3D.new()
 	var rock := mat(Color(0.48, 0.45, 0.42), 0.95)
 	n.add_child(part(cylinder(0.48, 0.62, top_y, 7), rock, Vector3(0, top_y / 2.0, 0)))
-	n.add_child(part(cylinder(0.5, 0.48, 0.08, 7), mat(Color(0.58, 0.55, 0.5), 0.95), Vector3(0, top_y - 0.04, 0)))
+	n.add_child(part(cylinder(0.5, 0.48, 0.08, 7), mat(Color(0.5, 0.46, 0.4), 0.95), Vector3(0, top_y - 0.04, 0)))
 	n.add_child(part(sphere(0.18, 6, 3), mat(Color(0.3, 0.6, 0.35), 0.9), Vector3(0.45, top_y * 0.55, 0.2), Vector3.ZERO, Vector3(1, 0.6, 1)))
 	return n
 
@@ -280,8 +280,8 @@ static func make_temple() -> Node3D:
 	if model != null:
 		return model
 	var n := Node3D.new()
-	var stone := mat(Color(0.82, 0.8, 0.74), 0.9)
-	var dark := mat(Color(0.62, 0.6, 0.55), 0.9)
+	var stone := mat(Color(0.7, 0.66, 0.58), 0.9)
+	var dark := mat(Color(0.45, 0.42, 0.4), 0.9)
 	n.add_child(part(cylinder(2.2, 2.5, 1.2, 10), dark, Vector3(0, 0.6, 0)))
 	n.add_child(part(cylinder(1.9, 2.1, 0.3, 10), stone, Vector3(0, 1.35, 0)))
 	for i in 6:
@@ -300,7 +300,7 @@ static func make_gate() -> Node3D:
 		return model
 	var n := Node3D.new()
 	var gold := mat(Color(0.98, 0.8, 0.3), 0.35)
-	var stone := mat(Color(0.85, 0.83, 0.76), 0.85)
+	var stone := mat(Color(0.72, 0.68, 0.6), 0.85)
 	for side in [-1.0, 1.0]:
 		n.add_child(part(cylinder(0.16, 0.2, 1.9, 7), stone, Vector3(side * 0.85, 0.95, 0)))
 		n.add_child(part(box(Vector3(0.45, 0.14, 0.45)), gold, Vector3(side * 0.85, 1.93, 0)))

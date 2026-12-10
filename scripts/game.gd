@@ -283,7 +283,7 @@ func _build_world() -> void:
 	env.background_color = Color(0.1, 0.35, 0.5)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.65, 0.8, 0.9)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_energy = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -291,7 +291,7 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.light_energy = 1.1
+	sun.light_energy = 0.9
 	sun.light_color = Color(1.0, 0.96, 0.88)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
@@ -312,11 +312,11 @@ func _build_world() -> void:
 	camera.current = true
 
 	# deniz tabanı
-	add_child(Models.part(_plane(Vector2(40, 50)), Models.mat(Color(0.2, 0.5, 0.52), 1.0), Vector3(0, -0.02, -2)))
+	add_child(Models.part(_plane(Vector2(40, 50)), Models.mat(Color(0.08, 0.3, 0.38), 1.0), Vector3(0, -0.02, -2)))
 
 	# kum koridor
-	var sand := Models.mat(Color(0.95, 0.84, 0.6), 0.95)
-	var sand_edge := Models.mat(Color(0.78, 0.66, 0.45), 0.95)
+	var sand := Models.mat(Color(0.92, 0.74, 0.45), 0.95)
+	var sand_edge := Models.mat(Color(0.62, 0.48, 0.3), 0.95)
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])
 		var b := to3d(PATH_POINTS[i + 1])

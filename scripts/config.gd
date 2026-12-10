@@ -40,10 +40,10 @@ const TOWERS := {
 ## Su canlıları
 ## hp: kaç yakalama gerektiği; satiety: kaç saniye yem yerse çatlar
 const CREATURES := {
-	"hamsi":    {"title": "Hamsi",      "hp": 1, "speed": 55.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "size": 8.0,  "color": Color(0.70, 0.80, 0.90)},
-	"istavrit": {"title": "İstavrit",   "hp": 1, "speed": 105.0, "reward": 6,  "satiety": 4.0, "jumps": false, "size": 10.0, "color": Color(0.40, 0.75, 0.55)},
+	"hamsi":    {"title": "Hamsi",      "hp": 1, "speed": 55.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "size": 8.0,  "color": Color(0.45, 0.62, 0.9)},
+	"istavrit": {"title": "İstavrit",   "hp": 1, "speed": 105.0, "reward": 6,  "satiety": 4.0, "jumps": false, "size": 10.0, "color": Color(0.3, 0.78, 0.4)},
 	"yengec":   {"title": "Yengeç",     "hp": 4, "speed": 32.0,  "reward": 12, "satiety": 6.0, "jumps": false, "size": 12.0, "color": Color(0.90, 0.35, 0.25)},
-	"ucan":     {"title": "Uçan balık", "hp": 1, "speed": 75.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "size": 11.0, "color": Color(0.35, 0.55, 0.95)},
+	"ucan":     {"title": "Uçan balık", "hp": 1, "speed": 75.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "size": 11.0, "color": Color(0.2, 0.45, 1.0)},
 }
 
 ## Tasarım dokümanındaki yakalama tablosu: CATCH[olta][canlı]
