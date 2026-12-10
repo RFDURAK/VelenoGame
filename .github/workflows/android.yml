@@ -79,6 +79,15 @@ jobs:
           fi
           grep -q "DEMO_RESULT" demo.log || { echo "::error::Demo bitmedi"; exit 1; }
 
+      - name: 3D ekran görüntüleri (sanal ekranda gerçek çizim)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          timeout 900 xvfb-run -a -s "-screen 0 1280x1800x24" godot --path . --rendering-driver opengl3 \
+            --resolution 540x1169 --fixed-fps 30 -- --demo --shots > shots.log 2>&1 || true
+          grep -v "^SHOT_DATA" shots.log | tail -40
+          echo "----- görüntü verisi -----"
+          grep -E "^SHOT_(BEGIN|DATA|END)" shots.log || true
+
       - name: APK oluştur
         env:
           GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ env.HOME }}/debug.keystore
