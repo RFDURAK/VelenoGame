@@ -878,6 +878,7 @@ func _make_button(text: String, color: Color, min_size: Vector2, on_press: Calla
 	if icon_kind != "":
 		var ic := UIIcon.new(icon_kind, minf(min_size.y * 0.55, 34.0))
 		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		h.add_child(ic)
 		b.set_meta("icon", ic)
 	var l := _make_label(font_size, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1045,7 +1046,7 @@ func _god_say(text: String, face: String, force := false) -> void:
 		return
 	god_say_cd = 2.5
 	god_hop = 0.5
-	_bubble(god, Vector3(0, 3.4, 0), text, face, 2.0)
+	_bubble(god, Vector3(1.4, 2.2, 0), text, face, 2.0)
 
 
 func _bubble(anchor: Node3D, offset: Vector3, text: String, face := "", duration := 1.6) -> void:
@@ -1106,7 +1107,7 @@ func _update_bubbles(dt: float) -> void:
 			continue
 		var sp := camera.unproject_position(bb.anchor.global_position + bb.offset)
 		var sz: Vector2 = bb.node.size
-		bb.node.position = Vector2(clampf(sp.x - sz.x / 2.0, 4.0, 386.0 - sz.x), sp.y - sz.y - 10.0)
+		bb.node.position = Vector2(clampf(sp.x - sz.x / 2.0, 4.0, 386.0 - sz.x), maxf(sp.y - sz.y - 10.0, 80.0))
 		bb.node.pivot_offset = Vector2(sz.x / 2.0, sz.y + 10.0)
 		bb.tail.position = Vector2(clampf(sp.x - bb.node.position.x, 14.0, sz.x - 14.0), sz.y - 1.0)
 		if bb.t > bb.duration - 0.25:
@@ -1342,14 +1343,26 @@ func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 
 	box.size = Vector2(330, card_height - 60)
 	box.add_theme_constant_override("separation", 8)
 	card.add_child(box)
+	_fit_card.call_deferred(card, box, avail_top, avail_bottom)
 	return box
+
+
+## Kartın boyunu içeriğine göre kısaltıp ortalar
+func _fit_card(card: Control, box: Control, top: float, bottom: float) -> void:
+	if not is_instance_valid(card) or not is_instance_valid(box):
+		return
+	var need := box.get_combined_minimum_size().y + 66.0
+	var h := clampf(need, 160.0, bottom - top - 20.0)
+	card.size.y = h
+	card.position.y = top + (bottom - top - h) / 2.0 + 10.0
+	card.pivot_offset = card.size / 2.0
 
 
 func _text(parent: Node, text: String, size := 15, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := _make_label(size, align)
 	l.text = text
 	l.add_theme_color_override("font_color", color)
-	if color == INK or color.v < 0.45:
+	if color.get_luminance() < 0.6:
 		l.add_theme_constant_override("outline_size", 0)
 		l.add_theme_constant_override("shadow_outline_size", 0)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
@@ -1407,6 +1420,7 @@ func show_menu() -> void:
 
 
 func show_daily() -> void:
+	_set_tab("home")
 	var box := _open_screen("Günlük ödül", 560, Color(1.0, 0.6, 0.25))
 	_text(box, "Her gün gir, ödüller büyüsün! 7. günden sonra başa döner.", 13, Color(0.3, 0.36, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 	var grid := GridContainer.new()
@@ -1434,9 +1448,12 @@ func show_daily() -> void:
 		cell.add_child(ic)
 		var amount := _make_label(14, HORIZONTAL_ALIGNMENT_CENTER)
 		amount.text = ("%d" % int(r["diamonds"])) if r.has("diamonds") else ("%d %s" % [int(r["count"]), Cfg.LIVE_BAITS[r["live"]]["title"]])
-		amount.position = Vector2(0, 62)
-		amount.size = Vector2(78, 26)
-		amount.add_theme_font_size_override("font_size", 14 if r.has("diamonds") else 11)
+		amount.position = Vector2(0, 60)
+		amount.size = Vector2(78, 30)
+		if not r.has("diamonds"):
+			amount.text = "%d %s" % [int(r["count"]), Cfg.LIVE_BAITS[r["live"]]["title"]]
+			amount.add_theme_font_size_override("font_size", 10)
+			amount.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		cell.add_child(amount)
 		if done:
 			var ck := UIIcon.new("check", 26)
@@ -1538,6 +1555,7 @@ func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: St
 var prep_choice := {}
 
 func show_prep() -> void:
+	_set_tab("home")
 	var box := _open_screen("Tur hazırlığı", 300.0 + 64.0 * Cfg.LIVE_ORDER.size(), Color(0.3, 0.78, 0.45))
 	_text(box, "Bu turda kullanmak istediğin canlı yemleri seç. Seçilen her yemden 1 adet harcanır.", 13, Color(0.3, 0.36, 0.5))
 	var any := false
