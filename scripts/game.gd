@@ -2363,16 +2363,16 @@ func cast_lightning(p: Vector2) -> void:
 	light.duration = 0.8
 	var omni := OmniLight3D.new()
 	omni.light_color = Color(0.3, 0.9, 1.0)
-	omni.light_energy = 8.0
+	omni.light_energy = 3.0
 	omni.omni_range = 6.0
 	omni.position = to3d(p, 1.5)
 	light.node = omni
 	actors.add_child(omni)
 	effects.append(light)
 
-	flash_rect.color = Color(0.6, 0.95, 1, 0.22)
+	flash_rect.color = Color(0.6, 0.95, 1, 0.08)
 	_glow(start, Color(0.3, 0.95, 1.0, 1.0), 2.2, 0.5)
-	_glow(to3d(p, 1.0), Color(0.3, 0.9, 1.0, 0.9), 4.0, 0.6)
+	_glow(to3d(p, 1.0), Color(0.3, 0.9, 1.0, 0.5), 3.0, 0.5)
 	_shockwave(p, Cfg.LIGHTNING_RADIUS * 1.3, Color(0.5, 0.95, 1.0, 1.0), 0.6)
 	_particles(to3d(p, WATER_Y), Color(0.9, 1.0, 1.0, 0.95), 36, 3.5, 0.9, 5.0, 1.4, 30.0)
 	_particles(to3d(p, 0.8), Color(0.4, 0.95, 1.0, 1.0), 20, 3.0, 0.7, 1.0, 1.0, 180.0, true)
