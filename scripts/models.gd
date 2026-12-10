@@ -391,13 +391,14 @@ static func make_temple() -> Node3D:
 	if model != null:
 		return model
 	var n := Node3D.new()
-	var stone := mat(Color(0.72, 0.68, 0.6))
-	var dark := mat(Color(0.48, 0.45, 0.42))
-	var trim := mat(Color(0.95, 0.75, 0.3))
+	var stone := mat(Color(0.66, 0.7, 0.78))
+	var dark := mat(Color(0.42, 0.46, 0.55))
+	var trim := mat(Color(0.95, 0.72, 0.25))
 	# taban ve basamaklar
 	n.add_child(part(cylinder(2.3, 2.6, 1.0, 16), dark, Vector3(0, 0.5, 0)))
 	n.add_child(part(cylinder(2.05, 2.25, 0.28, 16), stone, Vector3(0, 1.14, 0)))
-	n.add_child(part(cylinder(2.08, 2.08, 0.06, 16), trim, Vector3(0, 1.3, 0)))
+	n.add_child(part(torus(1.98, 2.12), trim, Vector3(0, 1.28, 0)))
+	n.add_child(part(cylinder(1.2, 1.2, 0.04, 24), mat(Color(0.3, 0.55, 0.85)), Vector3(0, 1.29, 0.1)))
 	n.add_child(part(box(Vector3(1.6, 0.25, 0.8)), stone, Vector3(0, 1.0, 2.2)))
 	n.add_child(part(box(Vector3(1.6, 0.25, 0.6)), stone, Vector3(0, 0.75, 2.6)))
 	# sütunlar (arkada yarım çember)

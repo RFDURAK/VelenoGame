@@ -10,7 +10,10 @@ const Models = preload("res://scripts/models.gd")
 const Profile = preload("res://scripts/profile.gd")
 const AudioBank = preload("res://scripts/audio.gd")
 const WaterShader = preload("res://shaders/water.gdshader")
+const SeabedShader = preload("res://shaders/seabed.gdshader")
+const VignetteShader = preload("res://shaders/vignette.gdshader")
 const UIIcon = preload("res://scripts/ui_icon.gd")
+const UISkin = preload("res://scripts/ui_skin.gd")
 const INK := Color(0.07, 0.09, 0.2)      # kalın çizgi / yazı kenarı rengi
 const EMOTES := [["smile", "Harika!"], ["laugh", "Hahaha!"], ["angry", "Grr!"], ["wow", "Vay!"]]
 const CATCH_LINES := ["Yakaladım!", "Hop!", "Süper!", "Oh be!", "Bir tane daha!"]
@@ -212,8 +215,9 @@ var god_bolt: Node3D
 var staff_tip: Node3D
 var gate_shield: Node3D
 var bar_sat_mat: StandardMaterial3D
-var particle_mesh: SphereMesh
-var particle_mat: StandardMaterial3D
+var particle_mesh: QuadMesh
+var spark_mesh: QuadMesh
+var foams: Array = []
 
 # Arayüz
 var ui: CanvasLayer
@@ -362,6 +366,9 @@ func _build_world() -> void:
 	env.ambient_light_color = Color(0.6, 0.78, 0.95)
 	env.ambient_light_energy = 0.32
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.adjustment_enabled = true
+	env.adjustment_saturation = 1.15
+	env.adjustment_contrast = 1.06
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -372,7 +379,15 @@ func _build_world() -> void:
 	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
+	sun.shadow_blur = 1.5
 	add_child(sun)
+
+	# soğuk dolgu ışığı (gölge tarafını maviye çeker, hacim hissi verir)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-35, 150, 0)
+	fill.light_energy = 0.28
+	fill.light_color = Color(0.55, 0.75, 1.0)
+	add_child(fill)
 
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -389,7 +404,9 @@ func _build_world() -> void:
 	cam_offset = camera.position - target
 
 	# deniz tabanı
-	add_child(Models.part(_plane(Vector2(40, 50)), Models.mat(Color(0.08, 0.3, 0.38)), Vector3(0, -0.02, -2)))
+	var seabed_mat := ShaderMaterial.new()
+	seabed_mat.shader = SeabedShader
+	add_child(Models.part(_plane(Vector2(40, 50)), seabed_mat, Vector3(0, -0.02, -2)))
 
 	# kum koridor
 	var sand := Models.mat(Color(0.93, 0.76, 0.48))
@@ -415,6 +432,7 @@ func _build_world() -> void:
 		var pillar := Models.make_pillar(PILLAR_TOP)
 		pillar.position = to3d(sp)
 		add_child(pillar)
+		_add_foam(to3d(sp, WATER_Y + 0.02), 0.95, i * 0.7)
 		var marker := Node3D.new()
 		marker.position = to3d(sp, PILLAR_TOP + 0.02)
 		var ring := MeshInstance3D.new()
@@ -436,6 +454,7 @@ func _build_world() -> void:
 	var temple := Models.make_temple()
 	temple.position = to3d(GOD_POS)
 	add_child(temple)
+	_add_foam(to3d(GOD_POS, WATER_Y + 0.02), 3.2, 0.0)
 	god = Models.make_god()
 	god.position = to3d(GOD_POS, TEMPLE_TOP)
 	god.scale = Vector3.ONE * 1.3
@@ -480,12 +499,8 @@ func _build_world() -> void:
 	bar_sat_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	bar_sat_mat.billboard_keep_scale = true
 
-	particle_mesh = Models.sphere(0.05, 6, 3)
-	particle_mat = StandardMaterial3D.new()
-	particle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	particle_mat.vertex_color_use_as_albedo = true
-	particle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	particle_mesh.material = particle_mat
+	particle_mesh = _particle_quad(UISkin.soft_dot(), false, 0.14)
+	spark_mesh = _particle_quad(UISkin.spark(), true, 0.3)
 
 	# deniz tabanından yükselen kabarcıklar
 	var rng := RandomNumberGenerator.new()
@@ -507,6 +522,97 @@ func _build_world() -> void:
 		p.emission_sphere_radius = 0.3
 		p.position = Vector3(rng.randf_range(-4.5, 4.5), 0.05, rng.randf_range(-6.5, 7.0))
 		add_child(p)
+
+
+## Parçacıklar için kameraya dönük dokulu kare
+func _particle_quad(tex: Texture2D, additive: bool, size: float) -> QuadMesh:
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if additive else BaseMaterial3D.BLEND_MODE_MIX
+	m.albedo_texture = tex
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = additive
+	q.material = m
+	return q
+
+
+## Suyun bir nesneye değdiği yerde nabız gibi atan köpük halkası
+func _add_foam(pos: Vector3, radius: float, phase: float) -> void:
+	var q := QuadMesh.new()
+	q.size = Vector2(radius * 2.0, radius * 2.0)
+	q.orientation = PlaneMesh.FACE_Y
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = UISkin.ring()
+	m.albedo_color = Color(1, 1, 1, 0.55)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	foams.append([mi, phase])
+
+
+## Kameraya dönük, büyüyüp sönen parlama
+func _glow(pos: Vector3, color: Color, size: float, duration := 0.4) -> void:
+	var fx := Fx.new()
+	fx.type = "glow"
+	fx.duration = duration
+	fx.radius = size
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = UISkin.soft_dot()
+	m.albedo_color = color
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.no_depth_test = true
+	fx.materials = [m]
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = pos
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.node = mi
+	actors.add_child(mi)
+	effects.append(fx)
+
+
+## Yerde genişleyen şok halkası
+func _shockwave(p: Vector2, r: float, color: Color, duration := 0.45) -> void:
+	var fx := Fx.new()
+	fx.type = "shock"
+	fx.duration = duration
+	fx.radius = r / PX
+	var q := QuadMesh.new()
+	q.size = Vector2(2, 2)
+	q.orientation = PlaneMesh.FACE_Y
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_texture = UISkin.ring()
+	m.albedo_color = color
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fx.materials = [m]
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = to3d(p, WATER_Y + 0.08)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.node = mi
+	actors.add_child(mi)
+	effects.append(fx)
 
 
 func _plane(size: Vector2) -> PlaneMesh:
@@ -607,6 +713,14 @@ func _build_ui() -> void:
 	ui_root.theme = th
 	ui.add_child(ui_root)
 
+	var vig := ColorRect.new()
+	vig.size = Vector2(390, 844)
+	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new()
+	vm.shader = VignetteShader
+	vig.material = vm
+	ui_root.add_child(vig)
+
 	bubble_layer = Control.new()
 	bubble_layer.size = Vector2(390, 844)
 	bubble_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -681,7 +795,7 @@ func _build_hud() -> void:
 	wave_box.position = Vector2(124, 8)
 	wave_box.size = Vector2(142, 40)
 	wave_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wave_box.add_theme_stylebox_override("panel", _box_style(Color(0.25, 0.5, 0.95), 14, 3, 5))
+	wave_box.add_theme_stylebox_override("panel", UISkin.box(Color(0.25, 0.5, 0.95), 14, 3, 5))
 	hud_root.add_child(wave_box)
 	wave_label = _make_label(16, HORIZONTAL_ALIGNMENT_CENTER)
 	wave_label.position = Vector2(0, -1)
@@ -708,7 +822,7 @@ func _build_hud() -> void:
 	# duyuru şeridi
 	toast_panel = PanelContainer.new()
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tsb := _box_style(Color(1.0, 0.75, 0.25), 18, 3, 6)
+	var tsb := UISkin.box(Color(1.0, 0.75, 0.25), 18, 3, 6).duplicate() as StyleBoxTexture
 	tsb.content_margin_left = 18
 	tsb.content_margin_right = 18
 	tsb.content_margin_top = 4
@@ -776,8 +890,7 @@ func _round_button(icon_kind: String, color: Color, pos: Vector2, s: float, on_p
 	b.custom_minimum_size = Vector2(s, s)
 	b.focus_mode = Control.FOCUS_NONE
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var sb := _box_style(color.darkened(0.15) if st == "pressed" else color, int(s / 2.0), 3, 3 if st == "pressed" else 5)
-		b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override(st, UISkin.box(color.darkened(0.15) if st == "pressed" else color, int(s / 2.0), 3, 3 if st == "pressed" else 5))
 	var icon := UIIcon.new(icon_kind, s * 0.72)
 	icon.position = Vector2(s * 0.14, s * 0.1)
 	b.add_child(icon)
@@ -842,13 +955,7 @@ func _style_button(b: Button, color: Color) -> void:
 			col = color.darkened(0.12)
 		elif st == "disabled":
 			col = Color(0.42, 0.46, 0.55)
-		var sb := _box_style(col, 16, 3, 3 if st == "pressed" else 7)
-		sb.content_margin_left = 6
-		sb.content_margin_right = 6
-		sb.shadow_color = Color(0, 0, 0, 0.3)
-		sb.shadow_size = 2
-		sb.shadow_offset = Vector2(0, 3)
-		b.add_theme_stylebox_override(st, sb)
+		b.add_theme_stylebox_override(st, UISkin.box(col, 16, 3, 3 if st == "pressed" else 7))
 	b.focus_mode = Control.FOCUS_NONE
 
 
@@ -858,15 +965,6 @@ func _make_button(text: String, color: Color, min_size: Vector2, on_press: Calla
 	b.size = min_size
 	b.clip_contents = false
 	_style_button(b, color)
-	var gloss := Panel.new()
-	gloss.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gloss.anchor_right = 1.0
-	gloss.anchor_bottom = 0.42
-	gloss.offset_left = 7
-	gloss.offset_right = -7
-	gloss.offset_top = 5
-	gloss.add_theme_stylebox_override("panel", _box_style(Color(1, 1, 1, 0.2), 10, 0, 0))
-	b.add_child(gloss)
 	var h := BoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.anchor_right = 1.0
@@ -1315,7 +1413,7 @@ func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 
 	var head := Panel.new()
 	head.position = Vector2(-6, -18)
 	head.size = Vector2(370, 54)
-	head.add_theme_stylebox_override("panel", _box_style(head_color, 18, 4, 7))
+	head.add_theme_stylebox_override("panel", UISkin.box(head_color, 18, 4, 7))
 	card.add_child(head)
 	var t := _make_label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	t.text = title
@@ -1701,6 +1799,8 @@ func build(kind: String, spot: int) -> void:
 	spot_towers[spot] = t
 	(spot_nodes[spot] as Node3D).visible = false
 	_particles(to3d(t.pos, PILLAR_TOP + 0.1), Color(1, 0.95, 0.8, 0.9), 16, 2.0, 0.5, 4.0, 1.2, 80.0)
+	_particles(to3d(t.pos, PILLAR_TOP + 0.6), Color(1, 0.9, 0.5, 1.0), 10, 2.2, 0.55, 1.0, 0.9, 180.0, true)
+	_glow(to3d(t.pos, PILLAR_TOP + 0.5), Color(1.0, 0.9, 0.6, 0.8), 2.2, 0.4)
 	audio.play("coin", -6.0, 0.8)
 	_update_hud()
 
@@ -1827,6 +1927,12 @@ func _process(delta: float) -> void:
 
 
 func _animate_world() -> void:
+	for f in foams:
+		var fm := f[0] as MeshInstance3D
+		var ph: float = f[1]
+		var k := 1.0 + 0.06 * sin(clock * 2.0 + ph)
+		fm.scale = Vector3(k, 1, k)
+		(fm.material_override as StandardMaterial3D).albedo_color.a = 0.4 + 0.15 * sin(clock * 2.0 + ph)
 	for i in seaweeds.size():
 		var s: Node3D = seaweeds[i]
 		s.rotation.z = sin(clock * 1.6 + i * 0.7) * 0.12
@@ -1937,6 +2043,7 @@ func _reach_gate(c: Creature) -> void:
 	_god_say("Grr! Biri geçti!" if randf() < 0.5 else "Olamaz!", "angry")
 	audio.play("gate", -2.0)
 	_particles(to3d(c.pos, 1.0), Color(1.0, 0.35, 0.3, 0.9), 14, 2.5, 0.5, 2.0, 1.4)
+	_glow(to3d(c.pos, 1.0), Color(1.0, 0.3, 0.25, 0.9), 2.4, 0.4)
 	_update_hud()
 	if lives <= 0:
 		lives = 0
@@ -1998,7 +2105,8 @@ func _update_baits(dt: float) -> void:
 
 func _resolve(b: Bait) -> void:
 	var td: Dictionary = b.tower.data
-	_particles(to3d(b.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 6, 1.4, 0.4, 5.0, 0.8, 45.0)
+	_particles(to3d(b.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 8, 1.6, 0.45, 5.0, 1.0, 45.0)
+	_shockwave(b.pos, 16.0, Color(0.85, 0.95, 1.0, 0.7), 0.35)
 	if td["slow"]:
 		for c in creatures:
 			if not c.dying and c.pos.distance_to(b.pos) < 45.0:
@@ -2032,7 +2140,9 @@ func _caught(c: Creature, t: Tower) -> void:
 	if randf() < 0.3:
 		_bubble(t.fisher, Vector3(0, 1.4, 0), CATCH_LINES[randi() % CATCH_LINES.size()], "laugh" if randf() < 0.5 else "smile", 1.2)
 	_fly_icon("coin", camera.unproject_position(to3d(c.pos, 1.0)), gold_label.get_meta("pill") as Control)
-	_particles(to3d(c.pos, WATER_Y + 0.1), Color(1.0, 0.9, 0.35, 1.0), 14, 2.6, 0.55, 3.0, 1.2)
+	_particles(to3d(c.pos, WATER_Y + 0.1), Color(1.0, 0.9, 0.35, 1.0), 12, 2.8, 0.6, 3.0, 1.0, 180.0, true)
+	_glow(to3d(c.pos, WATER_Y + 0.3), Color(1.0, 0.85, 0.4, 0.9), 1.6, 0.35)
+	_shockwave(c.pos, 34.0, Color(1.0, 0.95, 0.7, 0.9), 0.4)
 	_particles(to3d(c.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 10, 2.0, 0.5, 6.0, 1.0, 40.0)
 	audio.play("catch", -6.0)
 	audio.play("splash", -12.0)
@@ -2197,6 +2307,7 @@ func _burst(c: Creature) -> void:
 		_god_say("Doydun mu?", "laugh")
 	_ring(c.pos, 30.0, COLOR_PINK, 0.35)
 	_particles(to3d(c.pos, SWIM_Y + 0.3), COLOR_PINK, 20, 3.0, 0.6, 3.0, 1.3)
+	_glow(to3d(c.pos, SWIM_Y + 0.4), Color(1.0, 0.5, 0.7, 0.9), 1.8, 0.35)
 
 
 # MARK: Şimşek asası
@@ -2249,7 +2360,10 @@ func cast_lightning(p: Vector2) -> void:
 
 	flash_rect.color = Color(0.85, 0.92, 1, 0.3)
 	_ring(p, Cfg.LIGHTNING_RADIUS, Color(0.7, 0.88, 1.0, 0.9), 0.5)
-	_particles(to3d(p, 0.6), Color(0.8, 0.92, 1.0, 1.0), 36, 4.5, 0.6, 4.0, 1.3)
+	_particles(to3d(p, 0.6), Color(0.8, 0.92, 1.0, 1.0), 30, 4.5, 0.6, 4.0, 1.2, 180.0, true)
+	_glow(to3d(p, 1.2), Color(0.6, 0.85, 1.0, 1.0), 5.0, 0.5)
+	_glow(start, Color(0.8, 0.95, 1.0, 1.0), 2.0, 0.4)
+	_shockwave(p, Cfg.LIGHTNING_RADIUS * 1.2, Color(0.7, 0.9, 1.0, 1.0), 0.55)
 	_particles(to3d(p, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 24, 3.0, 0.7, 6.0, 1.5, 35.0)
 	_shake(0.35)
 	audio.play("thunder", 0.0)
@@ -2275,15 +2389,17 @@ func _bolt_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, materia
 # MARK: Efektler
 
 ## Tek seferlik parçacık patlaması
-func _particles(pos: Vector3, color: Color, amount: int, speed: float, lifetime: float, gravity: float, size := 1.0, spread := 180.0) -> void:
+func _particles(pos: Vector3, color: Color, amount: int, speed: float, lifetime: float, gravity: float, size := 1.0, spread := 180.0, sparkle := false) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.amount = amount
 	p.lifetime = lifetime
 	p.explosiveness = 0.95
-	p.mesh = particle_mesh
+	p.mesh = spark_mesh if sparkle else particle_mesh
 	p.direction = Vector3.UP
 	p.spread = spread
+	p.angle_min = 0.0
+	p.angle_max = 360.0
 	p.initial_velocity_min = speed * 0.45
 	p.initial_velocity_max = speed
 	p.gravity = Vector3(0, -gravity, 0)
@@ -2360,6 +2476,14 @@ func _update_effects(dt: float) -> void:
 				(fx.materials[1] as StandardMaterial3D).albedo_color.a = (1.0 - k) * 0.55
 			"light":
 				(fx.node as OmniLight3D).light_energy = 8.0 * (1.0 - k)
+			"glow":
+				var gs: float = fx.radius * (0.5 + 0.7 * sqrt(k))
+				fx.node.scale = Vector3(gs, gs, gs)
+				(fx.materials[0] as StandardMaterial3D).albedo_color.a = 1.0 - k
+			"shock":
+				var sr: float = fx.radius * (0.2 + 0.9 * (1.0 - pow(1.0 - k, 3.0)))
+				fx.node.scale = Vector3(sr, 1, sr)
+				(fx.materials[0] as StandardMaterial3D).albedo_color.a = (1.0 - k) * 0.9
 			"throw":
 				var from := god.global_position + Vector3(0, 1.6, 0)
 				var to := to3d(fx.pos, SWIM_Y)
