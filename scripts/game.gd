@@ -2059,7 +2059,7 @@ func _sync_visuals(dt: float) -> void:
 					sc = 1.0 - 0.9 * k
 		c.spawn_t = minf(1.0, c.spawn_t + dt * 3.0)
 		if c.spawn_t < 1.0:
-			var st := c.spawn_t
+			var st: float = c.spawn_t
 			sc *= 1.0 + 0.25 * sin(st * PI) if st > 0.5 else st * 2.0
 		if c.hop_t > 0.0:
 			c.hop_t = maxf(0.0, c.hop_t - dt)
@@ -2088,15 +2088,15 @@ func _sync_visuals(dt: float) -> void:
 			c.sat_bar.position.x = -0.225 * (1.0 - sat)
 
 	for t in towers:
-		var g := t.grow
-		var pop := g * (1.0 + 0.3 * sin(g * PI)) if g < 1.0 else 1.0
+		var g: float = t.grow
+		var pop: float = g * (1.0 + 0.3 * sin(g * PI)) if g < 1.0 else 1.0
 		t.node.scale = Vector3.ONE * maxf(0.05, pop) * TOWER_SCALE
 		t.cast_t = maxf(0.0, t.cast_t - dt)
 		t.cheer_t = maxf(0.0, t.cheer_t - dt)
 		# atış: geri yaslanıp öne savurma
 		var lean := 0.0
 		if t.cast_t > 0.0:
-			var k := 1.0 - t.cast_t / 0.35
+			var k: float = 1.0 - t.cast_t / 0.35
 			lean = 0.35 * sin(k * PI * 2.0) if k < 0.5 else -0.25 * sin((k - 0.5) * PI * 2.0)
 		t.fisher.rotation.x = lean
 		var cheer_h := 0.0
