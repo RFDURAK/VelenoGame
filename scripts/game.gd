@@ -1,13 +1,14 @@
 extends Node3D
-## Tek haritalık oynanabilir prototip (3D görünüm).
+## Tek haritalık oynanabilir prototip (3D görünüm, menü, mağaza, ses).
 ##
 ## Oyun mantığı düz bir harita üzerinde (390x844 "piksel" koordinatı, y aşağı doğru) çalışır,
-## görünüm ise bunu 3D sahneye çevirir: 40 piksel = 1 birim, harita y'si 3D'de z ekseni.
-## Üstte taş tapınakta duran tanrı ve koridorun sonundaki geçit, ortada sığ lagünün altındaki
-## kum koridoru, altta kontrol paneli.
+## görünüm bunu 3D sahneye çevirir: 40 piksel = 1 birim, harita y'si 3D'de z ekseni.
+## Canlıların canı yoktur: her olta atışı, olta/canlı tablosundaki ihtimalle canlıyı yakalar.
 
 const Cfg = preload("res://scripts/config.gd")
 const Models = preload("res://scripts/models.gd")
+const Profile = preload("res://scripts/profile.gd")
+const AudioBank = preload("res://scripts/audio.gd")
 const WaterShader = preload("res://shaders/water.gdshader")
 
 # MARK: Harita (piksel koordinatı, y aşağı doğru artar)
@@ -35,10 +36,12 @@ const WATER_Y := 0.9                   # su yüzeyi yüksekliği
 const SWIM_Y := 0.5                    # balıkların yüzdüğü derinlik
 const PILLAR_TOP := 1.15               # olta sütunlarının üstü
 const TEMPLE_TOP := 1.5
-const CREATURE_SCALE := 1.6         # yer tutucu modeller için görünür boy çarpanı
+const CREATURE_SCALE := 1.6            # yer tutucu modeller için görünür boy çarpanı
 const TOWER_SCALE := 1.35
 
 const COLOR_PINK := Color(1.0, 0.45, 0.65)
+const COLOR_GOLD := Color(1.0, 0.85, 0.3)
+const COLOR_DIAMOND := Color(0.55, 0.9, 1.0)
 
 
 static func to3d(p: Vector2, y := 0.0) -> Vector3:
@@ -54,8 +57,6 @@ static func to2d(v: Vector3) -> Vector2:
 class Creature:
 	var kind: String
 	var data: Dictionary
-	var hp: int
-	var max_hp: int
 	var traveled := 0.0
 	var pos := Vector2.ZERO
 	var dir := Vector2.RIGHT
@@ -72,15 +73,12 @@ class Creature:
 	var death_to := Vector2.ZERO
 	var node: Node3D
 	var model: Node3D
-	var hp_bar: MeshInstance3D
 	var sat_bar: MeshInstance3D
 	var wiggle_seed := 0.0
 
 	func _init(k: String) -> void:
 		kind = k
 		data = Cfg.CREATURES[k]
-		hp = data["hp"]
-		max_hp = hp
 		jump_clock = randf_range(0.0, 1.5)
 		wiggle_seed = randf_range(0.0, 10.0)
 
@@ -148,6 +146,12 @@ class Fx:
 
 # MARK: Durum
 
+var profile := Profile.new()
+var audio: Node
+var state := "menu"           # "menu", "playing", "over"
+var selected_live: Array = [] # bu tur kullanılacak canlı yemler
+var bonus := {}               # olta -> yakalama bonusu (yüzde puan)
+
 var seg_lengths: Array = []
 var path_total := 0.0
 
@@ -158,6 +162,7 @@ var creatures: Array = []
 var baits: Array = []
 var piles: Array = []
 var effects: Array = []
+var seaweeds: Array = []
 
 var lives := Cfg.STARTING_LIVES
 var gold := Cfg.STARTING_GOLD
@@ -165,6 +170,7 @@ var next_wave := 0
 var wave_in_progress := false
 var spawn_queue: Array = []   # [zaman, canlı türü]
 var wave_clock := 0.0
+var caught_count := 0
 
 var lightning_cd := 0.0
 var bait_stock := Cfg.BAIT_STOCK_MAX
@@ -173,7 +179,6 @@ var bait_regen := 0.0
 var armed := ""               # "", "lightning", "bait"
 var selected_spot := -1
 var selected_tower: Tower = null
-var game_over := false
 var shake_time := 0.0
 var shake_power := 0.0
 var clock := 0.0
@@ -185,13 +190,16 @@ var line_mesh: ImmediateMesh
 var line_material: StandardMaterial3D
 var range_disc: MeshInstance3D
 var god: Node3D
+var god_bolt: Node3D
 var staff_tip: Node3D
 var gate_shield: Node3D
-var bar_hp_mat: StandardMaterial3D
 var bar_sat_mat: StandardMaterial3D
+var particle_mesh: SphereMesh
+var particle_mat: StandardMaterial3D
 
 # Arayüz
 var ui: CanvasLayer
+var hud_root: Control
 var lives_label: Label
 var gold_label: Label
 var wave_label: Label
@@ -203,7 +211,7 @@ var lightning_btn: Button
 var bait_btn: Button
 var wave_btn: Button
 var tower_btns: Array = []    # [Button, tür]
-var overlay: Control
+var screen: Control           # açık menü ekranı (yoksa null)
 var flash_rect: ColorRect
 
 # Demo modu (otomatik test için: "-- --demo", ekran görüntüsü için "-- --demo --shots")
@@ -211,6 +219,8 @@ var is_demo := false
 var take_shots := false
 var shot_times := [3.0, 33.0, 92.0]
 var demo_clock := 0.0
+var demo_menu_clock := 0.0
+var demo_menu_step := 0
 var demo_bait_thrown := false
 var demo_log_clock := 0.0
 const DEMO_PLAN := [[1, "lrf"], [2, "lrf"], [6, "surf"], [9, "jig"], [5, "spin"], [10, "aji"], [13, "lrf"], [12, "surf"]]
@@ -223,16 +233,26 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	is_demo = "--demo" in args
 	take_shots = "--shots" in args
+	profile.load_data()
+	if is_demo:
+		profile.diamonds = 420
+		profile.live = {"karides": 2, "kum_kurdu": 1}
+		profile.lures = ["surf_rapala"]
+	audio = AudioBank.new()
+	add_child(audio)
 	for i in range(PATH_POINTS.size() - 1):
 		var l: float = PATH_POINTS[i].distance_to(PATH_POINTS[i + 1])
 		seg_lengths.append(l)
 		path_total += l
 	_build_world()
 	_build_ui()
-	reset_game()
+	if is_demo and not take_shots:
+		start_round([])
+	else:
+		show_menu()
 
 
-func reset_game() -> void:
+func _clear_round() -> void:
 	for t in towers:
 		t.node.queue_free()
 	for c in creatures:
@@ -247,28 +267,38 @@ func reset_game() -> void:
 	spot_towers = []
 	for i in SPOT_POSITIONS.size():
 		spot_towers.append(null)
-		spot_nodes[i].visible = true
+		(spot_nodes[i] as Node3D).visible = true
 	towers = []
 	creatures = []
 	baits = []
 	piles = []
 	effects = []
+
+
+func start_round(live_ids: Array) -> void:
+	_close_screen()
+	_clear_round()
+	selected_live = []
+	for id in live_ids:
+		if profile.use_live(id):
+			selected_live.append(id)
+	bonus = profile.bonuses(selected_live)
 	lives = Cfg.STARTING_LIVES
 	gold = Cfg.STARTING_GOLD
 	next_wave = 0
 	wave_in_progress = false
 	spawn_queue = []
 	wave_clock = 0.0
+	caught_count = 0
 	lightning_cd = 0.0
 	bait_stock = Cfg.BAIT_STOCK_MAX
 	bait_regen = 0.0
 	armed = ""
 	selected_spot = -1
 	selected_tower = null
-	game_over = false
-	if overlay:
-		overlay.queue_free()
-		overlay = null
+	state = "playing"
+	hud_root.visible = true
+	audio.start_loops()
 	_refresh_panel()
 	_update_hud()
 	show_toast("Sütunlara olta kur, sonra dalgayı başlat!")
@@ -277,13 +307,12 @@ func reset_game() -> void:
 # MARK: 3D dünya
 
 func _build_world() -> void:
-	# ortam ve ışık
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.1, 0.35, 0.5)
+	env.background_color = Color(0.06, 0.25, 0.38)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.65, 0.8, 0.9)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_color = Color(0.6, 0.78, 0.95)
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -291,13 +320,12 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -30, 0)
-	sun.light_energy = 0.9
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.light_energy = 1.0
+	sun.light_color = Color(1.0, 0.95, 0.85)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 
-	# kamera: eğik, ortografik ("masa üstü" görünüm)
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
@@ -312,11 +340,11 @@ func _build_world() -> void:
 	camera.current = true
 
 	# deniz tabanı
-	add_child(Models.part(_plane(Vector2(40, 50)), Models.mat(Color(0.08, 0.3, 0.38), 1.0), Vector3(0, -0.02, -2)))
+	add_child(Models.part(_plane(Vector2(40, 50)), Models.mat(Color(0.08, 0.3, 0.38)), Vector3(0, -0.02, -2)))
 
 	# kum koridor
-	var sand := Models.mat(Color(0.92, 0.74, 0.45), 0.95)
-	var sand_edge := Models.mat(Color(0.62, 0.48, 0.3), 0.95)
+	var sand := Models.mat(Color(0.93, 0.76, 0.48))
+	var sand_edge := Models.mat(Color(0.62, 0.48, 0.3))
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])
 		var b := to3d(PATH_POINTS[i + 1])
@@ -328,12 +356,11 @@ func _build_world() -> void:
 		var edge_size := Vector3(length, 0.04, 1.45) if horizontal else Vector3(1.45, 0.04, length)
 		add_child(Models.part(Models.box(edge_size), sand_edge, mid + Vector3(0, 0.01, 0)))
 	for p in PATH_POINTS:
-		add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 12), sand, to3d(p, 0.03)))
-		add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 12), sand_edge, to3d(p, 0.01)))
+		add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 16), sand, to3d(p, 0.03)))
+		add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 16), sand_edge, to3d(p, 0.01)))
 
 	_build_decor()
 
-	# olta sütunları ve boş nokta halkaları
 	for i in SPOT_POSITIONS.size():
 		var sp: Vector2 = SPOT_POSITIONS[i]
 		var pillar := Models.make_pillar(PILLAR_TOP)
@@ -342,12 +369,7 @@ func _build_world() -> void:
 		var marker := Node3D.new()
 		marker.position = to3d(sp, PILLAR_TOP + 0.02)
 		var ring := MeshInstance3D.new()
-		var torus := TorusMesh.new()
-		torus.inner_radius = 0.3
-		torus.outer_radius = 0.38
-		torus.rings = 24
-		torus.ring_segments = 4
-		ring.mesh = torus
+		ring.mesh = Models.torus(0.3, 0.38)
 		ring.material_override = Models.unshaded(Color(1, 1, 1, 0.75))
 		ring.name = "Ring"
 		marker.add_child(ring)
@@ -362,7 +384,6 @@ func _build_world() -> void:
 		add_child(marker)
 		spot_nodes.append(marker)
 
-	# tapınak, tanrı ve geçit
 	var temple := Models.make_temple()
 	temple.position = to3d(GOD_POS)
 	add_child(temple)
@@ -371,12 +392,12 @@ func _build_world() -> void:
 	god.scale = Vector3.ONE * 1.3
 	add_child(god)
 	staff_tip = god.find_child("StaffTip", true, false) as Node3D
+	god_bolt = god.find_child("Bolt", true, false) as Node3D
 	var gate := Models.make_gate()
 	gate.position = to3d(PATH_POINTS[PATH_POINTS.size() - 1]) + Vector3(0, 0, 0.3)
 	add_child(gate)
 	gate_shield = gate.find_child("Shield", true, false) as Node3D
 
-	# su yüzeyi
 	var water := MeshInstance3D.new()
 	var plane := _plane(Vector2(40, 50))
 	plane.subdivide_width = 40
@@ -389,7 +410,6 @@ func _build_world() -> void:
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 
-	# hareketli şeyler
 	actors = Node3D.new()
 	add_child(actors)
 
@@ -407,12 +427,37 @@ func _build_world() -> void:
 	range_disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(range_disc)
 
-	bar_hp_mat = Models.unshaded(Color(0.3, 0.95, 0.4), true)
-	bar_hp_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	bar_hp_mat.billboard_keep_scale = true
 	bar_sat_mat = Models.unshaded(COLOR_PINK, true)
 	bar_sat_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	bar_sat_mat.billboard_keep_scale = true
+
+	particle_mesh = Models.sphere(0.05, 6, 3)
+	particle_mat = StandardMaterial3D.new()
+	particle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	particle_mat.vertex_color_use_as_albedo = true
+	particle_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	particle_mesh.material = particle_mat
+
+	# deniz tabanından yükselen kabarcıklar
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for i in 7:
+		var p := CPUParticles3D.new()
+		p.amount = 5
+		p.lifetime = 2.5
+		p.mesh = particle_mesh
+		p.direction = Vector3.UP
+		p.spread = 8.0
+		p.gravity = Vector3(0, 0.15, 0)
+		p.initial_velocity_min = 0.2
+		p.initial_velocity_max = 0.35
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.4
+		p.color = Color(0.85, 0.95, 1.0, 0.55)
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+		p.emission_sphere_radius = 0.3
+		p.position = Vector3(rng.randf_range(-4.5, 4.5), 0.05, rng.randf_range(-6.5, 7.0))
+		add_child(p)
 
 
 func _plane(size: Vector2) -> PlaneMesh:
@@ -441,7 +486,6 @@ func _near_spot(p: Vector2, r: float) -> bool:
 func _build_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	# koridor duvarları: kenar boyunca kaya, mercan ve yosun
 	for i in range(PATH_POINTS.size() - 1):
 		var a: Vector2 = PATH_POINTS[i]
 		var b: Vector2 = PATH_POINTS[i + 1]
@@ -456,8 +500,7 @@ func _build_decor() -> void:
 					continue
 				_place_decor(rng, p, rng.randf())
 			s += rng.randf_range(24.0, 34.0)
-	# açık alanlara serpiştirilmiş süsler
-	for i in 60:
+	for i in 70:
 		var p := Vector2(rng.randf_range(-20, 410), rng.randf_range(150, 760))
 		if _dist_to_path(p) < 40.0 or _near_spot(p, 32.0):
 			continue
@@ -466,12 +509,15 @@ func _build_decor() -> void:
 
 func _place_decor(rng: RandomNumberGenerator, p: Vector2, roll: float) -> void:
 	var node: Node3D
-	if roll < 0.45:
+	if roll < 0.4:
 		node = Models.make_rock(rng)
-	elif roll < 0.8:
+	elif roll < 0.72:
 		node = Models.make_coral(rng)
-	else:
+	elif roll < 0.92:
 		node = Models.make_seaweed(rng)
+		seaweeds.append(node)
+	else:
+		node = Models.make_starfish(rng)
 	node.position = to3d(p)
 	node.rotation.y = rng.randf_range(0, TAU)
 	add_child(node)
@@ -492,40 +538,72 @@ func sample_path(d: float) -> Array:
 	return [PATH_POINTS[PATH_POINTS.size() - 1], Vector2.UP]
 
 
-# MARK: Arayüz
+# MARK: Oyun içi arayüz
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
 
+	hud_root = Control.new()
+	hud_root.position = Vector2.ZERO
+	hud_root.size = Vector2(390, 844)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(hud_root)
+
 	var top_bar := ColorRect.new()
-	top_bar.color = Color(0.05, 0.1, 0.18, 0.55)
+	top_bar.color = Color(0.04, 0.1, 0.2, 0.6)
 	top_bar.position = Vector2.ZERO
 	top_bar.size = Vector2(390, 62)
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(top_bar)
+	hud_root.add_child(top_bar)
 
 	lives_label = _make_label(20, HORIZONTAL_ALIGNMENT_LEFT)
 	lives_label.position = Vector2(12, 6)
 	lives_label.size = Vector2(150, 30)
 	lives_label.add_theme_color_override("font_color", Color(1, 0.6, 0.6))
-	ui.add_child(lives_label)
+	hud_root.add_child(lives_label)
 
 	gold_label = _make_label(20, HORIZONTAL_ALIGNMENT_RIGHT)
 	gold_label.position = Vector2(228, 6)
 	gold_label.size = Vector2(150, 30)
-	gold_label.add_theme_color_override("font_color", Color(1, 0.88, 0.4))
-	ui.add_child(gold_label)
+	gold_label.add_theme_color_override("font_color", COLOR_GOLD)
+	hud_root.add_child(gold_label)
 
 	wave_label = _make_label(15, HORIZONTAL_ALIGNMENT_LEFT)
 	wave_label.position = Vector2(12, 34)
-	wave_label.size = Vector2(150, 24)
-	ui.add_child(wave_label)
+	wave_label.size = Vector2(366, 24)
+	hud_root.add_child(wave_label)
 
 	toast_label = _make_label(17, HORIZONTAL_ALIGNMENT_CENTER)
 	toast_label.position = Vector2(0, 66)
 	toast_label.size = Vector2(390, 28)
-	ui.add_child(toast_label)
+	hud_root.add_child(toast_label)
+
+	var panel := Panel.new()
+	panel.position = Vector2(0, PANEL_TOP)
+	panel.size = Vector2(390, 844 - PANEL_TOP)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	var psb := StyleBoxFlat.new()
+	psb.bg_color = Color(0.07, 0.1, 0.18, 0.95)
+	psb.border_color = Color(0.95, 0.78, 0.35)
+	psb.border_width_top = 3
+	psb.corner_radius_top_left = 16
+	psb.corner_radius_top_right = 16
+	panel.add_theme_stylebox_override("panel", psb)
+	hud_root.add_child(panel)
+
+	hint_label = _make_label(13, HORIZONTAL_ALIGNMENT_CENTER)
+	hint_label.position = Vector2(0, PANEL_TOP + 4)
+	hint_label.size = Vector2(390, 22)
+	hint_label.modulate = Color(1, 1, 1, 0.85)
+	hud_root.add_child(hint_label)
+
+	button_row = HBoxContainer.new()
+	button_row.position = Vector2(6, PANEL_TOP + 30)
+	button_row.size = Vector2(378, 66)
+	button_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	button_row.add_theme_constant_override("separation", 6)
+	hud_root.add_child(button_row)
 
 	flash_rect = ColorRect.new()
 	flash_rect.color = Color(1, 1, 1, 0)
@@ -533,26 +611,6 @@ func _build_ui() -> void:
 	flash_rect.size = Vector2(390, 844)
 	flash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(flash_rect)
-
-	var panel := ColorRect.new()
-	panel.color = Color(0.08, 0.1, 0.16, 0.92)
-	panel.position = Vector2(0, PANEL_TOP)
-	panel.size = Vector2(390, 844 - PANEL_TOP)
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	ui.add_child(panel)
-
-	hint_label = _make_label(13, HORIZONTAL_ALIGNMENT_CENTER)
-	hint_label.position = Vector2(0, PANEL_TOP + 4)
-	hint_label.size = Vector2(390, 22)
-	hint_label.modulate = Color(1, 1, 1, 0.8)
-	ui.add_child(hint_label)
-
-	button_row = HBoxContainer.new()
-	button_row.position = Vector2(6, PANEL_TOP + 30)
-	button_row.size = Vector2(378, 66)
-	button_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	button_row.add_theme_constant_override("separation", 6)
-	ui.add_child(button_row)
 
 
 func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
@@ -566,28 +624,37 @@ func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
 	return label
 
 
-func _make_button(text: String, color: Color, min_size: Vector2, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = min_size
-	b.add_theme_font_size_override("font_size", 14)
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+func _style_button(b: Button, color: Color, font_size := 14) -> void:
+	b.add_theme_font_size_override("font_size", font_size)
+	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = color.darkened(0.2) if state == "pressed" else color
-		if state == "disabled":
-			sb.bg_color = Color(color.r, color.g, color.b, 0.35)
-		sb.set_corner_radius_all(12)
+		sb.bg_color = color.darkened(0.2) if st == "pressed" else (color.lightened(0.08) if st == "hover" else color)
+		if st == "disabled":
+			sb.bg_color = Color(color.r * 0.5, color.g * 0.5, color.b * 0.5, 0.6)
+		sb.set_corner_radius_all(14)
 		sb.set_border_width_all(2)
-		sb.border_color = Color(1, 1, 1, 0.85)
+		sb.border_width_bottom = 5
+		sb.border_color = color.darkened(0.45)
 		sb.shadow_color = Color(0, 0, 0, 0.35)
 		sb.shadow_size = 3
-		b.add_theme_stylebox_override(state, sb)
+		sb.content_margin_left = 6
+		sb.content_margin_right = 6
+		b.add_theme_stylebox_override(st, sb)
 	b.add_theme_color_override("font_disabled_color", Color(1, 1, 1, 0.45))
 	b.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	b.add_theme_constant_override("outline_size", 4)
 	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(on_press)
-	button_row.add_child(b)
+
+
+func _make_button(text: String, color: Color, min_size: Vector2, on_press: Callable, parent: Node = null, font_size := 14) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	_style_button(b, color, font_size)
+	b.pressed.connect(func():
+		audio.play("click", -6.0)
+		on_press.call())
+	(parent if parent else button_row).add_child(b)
 	return b
 
 
@@ -602,42 +669,52 @@ func _refresh_panel() -> void:
 
 	if armed != "":
 		hint_label.text = "Şimşek için koridora dokun" if armed == "lightning" else "Yemi atmak için koridora dokun"
-		_make_button("İptal", Color(0.35, 0.35, 0.35), Vector2(140, 56), func():
+		_make_button("İptal", Color(0.4, 0.4, 0.45), Vector2(140, 56), func():
 			armed = ""
 			_refresh_panel())
 	elif selected_spot >= 0:
-		hint_label.text = "Olta seç (yem = mermi)"
+		hint_label.text = "Olta seç (her atış bir yakalama denemesi)"
 		for kind in Cfg.TOWER_ORDER:
 			var d: Dictionary = Cfg.TOWERS[kind]
-			var b := _make_button("%s\n%d altın" % [d["title"], d["cost"]], d["color"].darkened(0.15), Vector2(68, 60),
+			var b := _make_button("%s\n%d altın" % [d["title"], d["cost"]], d["color"].darkened(0.1), Vector2(68, 60),
 				func(): _on_build(kind))
 			tower_btns.append([b, kind])
 	elif selected_tower != null:
 		var d: Dictionary = selected_tower.data
-		hint_label.text = "%s · yem: %s · menzil %d" % [d["title"], d["bait"], int(d["range"])]
+		hint_label.text = _chance_text(selected_tower.kind)
 		var refund := int(float(d["cost"]) * Cfg.SELL_REFUND_RATE)
-		_make_button("Topla\n+%d altın" % refund, Color(0.65, 0.30, 0.20), Vector2(140, 56), func():
+		_make_button("Topla\n+%d altın" % refund, Color(0.7, 0.32, 0.22), Vector2(140, 56), func():
 			_sell(selected_tower)
 			_clear_selection()
 			_refresh_panel())
-		_make_button("Kapat", Color(0.35, 0.35, 0.35), Vector2(140, 56), func():
+		_make_button("Kapat", Color(0.4, 0.4, 0.45), Vector2(140, 56), func():
 			_clear_selection()
 			_refresh_panel())
 	else:
 		hint_label.text = "Boş bir sütuna dokunup olta kur"
-		lightning_btn = _make_button("Şimşek", Color(0.30, 0.30, 0.8), Vector2(118, 60), func():
+		lightning_btn = _make_button("Şimşek", Color(0.32, 0.36, 0.9), Vector2(118, 60), func():
 			_clear_selection()
 			armed = "lightning"
 			_refresh_panel())
-		bait_btn = _make_button("Yem at", Color(0.75, 0.42, 0.35), Vector2(118, 60), func():
+		bait_btn = _make_button("Yem at", Color(0.85, 0.45, 0.35), Vector2(118, 60), func():
 			_clear_selection()
 			armed = "bait"
 			_refresh_panel())
-		wave_btn = _make_button("Dalga", Color(0.20, 0.6, 0.38), Vector2(118, 60), func():
+		wave_btn = _make_button("Dalga", Color(0.22, 0.65, 0.4), Vector2(118, 60), func():
 			start_next_wave()
 			_refresh_panel())
 	_update_selection_visuals()
 	_update_buttons()
+
+
+## Seçili oltanın canlı başına yakalama ihtimalleri (bonuslar dahil)
+func _chance_text(kind: String) -> String:
+	var parts: Array = []
+	for ck in ["hamsi", "istavrit", "yengec", "ucan"]:
+		var ch := Cfg.catch_chance(kind, ck, int(bonus.get(kind, 0)))
+		if ch > 0.0:
+			parts.append("%s %%%d" % [Cfg.CREATURES[ck]["title"], int(round(ch * 100.0))])
+	return "%s: %s" % [Cfg.TOWERS[kind]["title"], " · ".join(parts)]
 
 
 func _update_buttons() -> void:
@@ -667,7 +744,13 @@ func _update_hud() -> void:
 	lives_label.text = "Can %d" % lives
 	gold_label.text = "Altın %d" % gold
 	var shown := next_wave if wave_in_progress else mini(next_wave + 1, Cfg.WAVES.size())
-	wave_label.text = "Dalga %d/%d" % [shown, Cfg.WAVES.size()]
+	var extra := ""
+	if selected_live.size() > 0:
+		var names: Array = []
+		for id in selected_live:
+			names.append(Cfg.LIVE_BAITS[id]["title"])
+		extra = "   Canlı yem: " + ", ".join(names)
+	wave_label.text = "Dalga %d/%d   Yakalanan %d%s" % [shown, Cfg.WAVES.size(), caught_count, extra]
 
 
 func show_toast(text: String) -> void:
@@ -690,12 +773,254 @@ func _update_selection_visuals() -> void:
 		range_disc.visible = false
 
 
+# MARK: Menü ekranları
+
+func _close_screen() -> void:
+	if screen:
+		screen.queue_free()
+		screen = null
+
+
+## Karartılmış arka plan + ortada kart; kartın içerik kutusunu döndürür
+func _open_screen(title: String, card_height := 600.0) -> VBoxContainer:
+	_close_screen()
+	screen = ColorRect.new()
+	(screen as ColorRect).color = Color(0.02, 0.06, 0.12, 0.55)
+	screen.position = Vector2.ZERO
+	screen.size = Vector2(390, 844)
+	screen.mouse_filter = Control.MOUSE_FILTER_STOP
+	ui.add_child(screen)
+
+	var card := Panel.new()
+	card.position = Vector2(20, (844 - card_height) / 2.0)
+	card.size = Vector2(350, card_height)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.16, 0.3, 0.96)
+	sb.border_color = Color(0.95, 0.78, 0.35)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(20)
+	sb.shadow_color = Color(0, 0, 0, 0.5)
+	sb.shadow_size = 10
+	card.add_theme_stylebox_override("panel", sb)
+	screen.add_child(card)
+
+	var box := VBoxContainer.new()
+	box.position = Vector2(16, 14)
+	box.size = Vector2(318, card_height - 28)
+	box.add_theme_constant_override("separation", 8)
+	card.add_child(box)
+
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var t := _make_label(24, HORIZONTAL_ALIGNMENT_LEFT)
+	t.text = title
+	t.add_theme_color_override("font_color", COLOR_GOLD)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var dl := _make_label(17, HORIZONTAL_ALIGNMENT_RIGHT)
+	dl.text = "Elmas %d" % profile.diamonds
+	dl.add_theme_color_override("font_color", COLOR_DIAMOND)
+	head.add_child(dl)
+	return box
+
+
+func _text(parent: Node, text: String, size := 15, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := _make_label(size, align)
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(300, 0)
+	parent.add_child(l)
+	return l
+
+
+func _row(parent: Node, title: String, desc: String, button_text: String, enabled: bool, color: Color, on_press: Callable) -> void:
+	var row := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.07)
+	sb.set_corner_radius_all(12)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 8
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 6
+	row.add_theme_stylebox_override("panel", sb)
+	parent.add_child(row)
+	var h := HBoxContainer.new()
+	row.add_child(h)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	var tl := _make_label(16, HORIZONTAL_ALIGNMENT_LEFT)
+	tl.text = title
+	v.add_child(tl)
+	var dl := _make_label(12, HORIZONTAL_ALIGNMENT_LEFT)
+	dl.text = desc
+	dl.modulate = Color(1, 1, 1, 0.8)
+	v.add_child(dl)
+	var b := _make_button(button_text, color, Vector2(96, 44), on_press, h, 13)
+	b.disabled = not enabled
+
+
+func show_menu() -> void:
+	state = "menu"
+	hud_root.visible = false
+	_clear_round()
+	var box := _open_screen("", 620)
+	var title := _text(box, "VELENO", 46, COLOR_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	title.add_theme_constant_override("outline_size", 10)
+	_text(box, "Derinlerin Tanrısı", 18, Color(0.8, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "Oltalarınla geçidi koru, şimşeğinle denizlere hükmet.", 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 16)
+	box.add_child(spacer)
+	_make_button("OYNA", Color(0.22, 0.68, 0.4), Vector2(318, 74), show_prep, box, 26)
+	var daily_text := "Günlük ödül  (hazır!)" if profile.daily_available() else "Günlük ödül  (yarın)"
+	_make_button(daily_text, Color(0.85, 0.55, 0.2), Vector2(318, 56), show_daily, box, 18)
+	_make_button("Mağaza", Color(0.3, 0.45, 0.9), Vector2(318, 56), show_shop, box, 18)
+	_make_button("Çanta", Color(0.55, 0.38, 0.8), Vector2(318, 56), show_bag, box, 18)
+	_make_button("Ses: Kapalı" if audio.muted else "Ses: Açık", Color(0.35, 0.4, 0.5), Vector2(318, 48), func():
+		audio.set_muted(not audio.muted)
+		show_menu(), box, 15)
+
+
+func show_daily() -> void:
+	var box := _open_screen("Günlük ödül", 560)
+	_text(box, "Her gün gir, ödüller büyüsün. 7. günden sonra başa döner.", 13, Color(1, 1, 1, 0.8))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	box.add_child(grid)
+	var today_idx := profile.daily_index()
+	for i in Cfg.DAILY_REWARDS.size():
+		var r: Dictionary = Cfg.DAILY_REWARDS[i]
+		var cell := PanelContainer.new()
+		var sb := StyleBoxFlat.new()
+		var is_today := i == today_idx
+		var done := i < today_idx or (i == today_idx and not profile.daily_available())
+		sb.bg_color = Color(0.95, 0.7, 0.25, 0.9) if is_today else (Color(0.2, 0.5, 0.3, 0.8) if done else Color(1, 1, 1, 0.08))
+		sb.set_corner_radius_all(10)
+		sb.content_margin_top = 6
+		sb.content_margin_bottom = 6
+		cell.add_theme_stylebox_override("panel", sb)
+		cell.custom_minimum_size = Vector2(74, 74)
+		grid.add_child(cell)
+		var v := VBoxContainer.new()
+		cell.add_child(v)
+		var d := _make_label(12, HORIZONTAL_ALIGNMENT_CENTER)
+		d.text = "%d. gün" % (i + 1)
+		v.add_child(d)
+		var parts: Array = []
+		if r.has("diamonds"):
+			parts.append("%d elmas" % int(r["diamonds"]))
+		if r.has("live"):
+			parts.append("%d %s" % [int(r["count"]), Cfg.LIVE_BAITS[r["live"]]["title"]])
+		var rl := _make_label(12, HORIZONTAL_ALIGNMENT_CENTER)
+		rl.text = "\n".join(parts)
+		v.add_child(rl)
+	var msg := _text(box, "", 15, COLOR_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	if profile.daily_available():
+		_make_button("Ödülü al", Color(0.22, 0.68, 0.4), Vector2(318, 56), func():
+			var got := profile.claim_daily()
+			audio.play("coin")
+			audio.play("catch", -4.0)
+			show_daily()
+			_text(screen.get_child(0).get_child(0), "Aldın: " + got, 16, COLOR_GOLD, HORIZONTAL_ALIGNMENT_CENTER), box, 18)
+	else:
+		msg.text = "Bugünün ödülünü aldın. Yarın yine gel!"
+	_make_button("Geri", Color(0.4, 0.4, 0.45), Vector2(318, 48), show_menu, box, 16)
+
+
+func show_shop() -> void:
+	var box := _open_screen("Mağaza", 720)
+	_text(box, "Sahte yemler (kalıcı, çantada kalır, her turda çalışır)", 14, Color(0.8, 0.92, 1.0))
+	for id in Cfg.LURE_ORDER:
+		var l: Dictionary = Cfg.LURES[id]
+		var owned := profile.has_lure(id)
+		_row(box, l["title"], l["desc"], "Sende" if owned else "%d elmas" % int(l["price"]),
+			not owned and profile.diamonds >= int(l["price"]), Color(0.3, 0.45, 0.9), func():
+				if profile.buy_lure(id):
+					audio.play("coin")
+				show_shop())
+	_text(box, "Canlı yemler (tek tur, tur başında seçilir)", 14, Color(0.8, 0.92, 1.0))
+	for id in Cfg.LIVE_ORDER:
+		var lb: Dictionary = Cfg.LIVE_BAITS[id]
+		_row(box, "%s  (sende %d)" % [lb["title"], profile.live_count(id)], lb["desc"], "%d elmas" % int(lb["price"]),
+			profile.diamonds >= int(lb["price"]), Color(0.85, 0.45, 0.35), func():
+				if profile.buy_live(id):
+					audio.play("coin")
+				show_shop())
+	_make_button("Geri", Color(0.4, 0.4, 0.45), Vector2(318, 46), show_menu, box, 16)
+
+
+func show_bag() -> void:
+	var box := _open_screen("Çanta", 620)
+	_text(box, "Sahte yemler (her turda otomatik)", 14, Color(0.8, 0.92, 1.0))
+	if profile.lures.is_empty():
+		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(1, 1, 1, 0.7))
+	for id in profile.lures:
+		if Cfg.LURES.has(id):
+			_text(box, "• %s: %s" % [Cfg.LURES[id]["title"], Cfg.LURES[id]["desc"]], 14)
+	_text(box, "Canlı yemler", 14, Color(0.8, 0.92, 1.0))
+	var any := false
+	for id in Cfg.LIVE_ORDER:
+		if profile.live_count(id) > 0:
+			any = true
+			_text(box, "• %s x%d: %s" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id), Cfg.LIVE_BAITS[id]["desc"]], 14)
+	if not any:
+		_text(box, "Canlı yemin yok.", 13, Color(1, 1, 1, 0.7))
+	_text(box, "Olta bonusların (sahte yemlerden)", 14, Color(0.8, 0.92, 1.0))
+	var b := profile.bonuses([])
+	var parts: Array = []
+	for t in Cfg.TOWER_ORDER:
+		parts.append("%s +%d" % [Cfg.TOWERS[t]["title"], int(b[t])])
+	_text(box, "  ".join(parts), 14, COLOR_GOLD)
+	_make_button("Geri", Color(0.4, 0.4, 0.45), Vector2(318, 48), show_menu, box, 16)
+
+
+var prep_choice := {}
+
+func show_prep() -> void:
+	var box := _open_screen("Tur hazırlığı", 600)
+	_text(box, "Bu turda kullanmak istediğin canlı yemleri seç. Seçilen her yemden 1 adet harcanır.", 13, Color(1, 1, 1, 0.8))
+	var any := false
+	for id in Cfg.LIVE_ORDER:
+		var count := profile.live_count(id)
+		if count <= 0:
+			prep_choice.erase(id)
+			continue
+		any = true
+		var lb: Dictionary = Cfg.LIVE_BAITS[id]
+		var on: bool = prep_choice.get(id, false)
+		_row(box, "%s  (sende %d)" % [lb["title"], count], lb["desc"], "Seçildi" if on else "Kullan", true,
+			Color(0.22, 0.68, 0.4) if on else Color(0.4, 0.4, 0.45), func():
+				prep_choice[id] = not prep_choice.get(id, false)
+				show_prep())
+	if not any:
+		_text(box, "Canlı yemin yok. Mağazadan ya da günlük ödülden alabilirsin.", 13, Color(1, 1, 1, 0.7))
+	var chosen: Array = []
+	for id in prep_choice.keys():
+		if prep_choice[id]:
+			chosen.append(id)
+	var b := profile.bonuses(chosen)
+	var parts: Array = []
+	for t in Cfg.TOWER_ORDER:
+		if int(b[t]) > 0:
+			parts.append("%s +%%%d" % [Cfg.TOWERS[t]["title"], int(b[t])])
+	_text(box, "Bu tur bonusların: " + (", ".join(parts) if parts.size() > 0 else "yok"), 14, COLOR_GOLD)
+	_make_button("BAŞLA", Color(0.22, 0.68, 0.4), Vector2(318, 66), func():
+		prep_choice = {}
+		audio.play("wave", -6.0)
+		start_round(chosen), box, 24)
+	_make_button("Geri", Color(0.4, 0.4, 0.45), Vector2(318, 46), show_menu, box, 16)
+
+
 # MARK: Dokunma
 
-## Ekrandaki noktadan çıkan ışının `height` yüksekliğindeki düzlemi kestiği harita noktası
-func _screen_to_map(screen: Vector2, height := 0.0) -> Variant:
-	var origin := camera.project_ray_origin(screen)
-	var normal := camera.project_ray_normal(screen)
+func _screen_to_map(screen_pos: Vector2, height := 0.0) -> Variant:
+	var origin := camera.project_ray_origin(screen_pos)
+	var normal := camera.project_ray_normal(screen_pos)
 	if absf(normal.y) < 0.0001:
 		return null
 	var t := (height - origin.y) / normal.y
@@ -705,10 +1030,10 @@ func _screen_to_map(screen: Vector2, height := 0.0) -> Variant:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	if game_over:
+	if state != "playing":
 		return
-	var screen := get_viewport().get_mouse_position()
-	var hit: Variant = _screen_to_map(screen)
+	var sp := get_viewport().get_mouse_position()
+	var hit: Variant = _screen_to_map(sp)
 	if hit == null:
 		return
 	var p: Vector2 = hit
@@ -728,8 +1053,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	_clear_selection()
-	# sütun tepesi yüksekte; o yükseklikteki düzlemle kesişimi de dene
-	var top_hit: Variant = _screen_to_map(screen, PILLAR_TOP)
+	var top_hit: Variant = _screen_to_map(sp, PILLAR_TOP)
 	var candidates: Array = [p]
 	if top_hit != null:
 		candidates.append(top_hit)
@@ -748,6 +1072,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					break
 			if selected_spot >= 0:
 				break
+	if selected_tower != null or selected_spot >= 0:
+		audio.play("click", -8.0)
 	_refresh_panel()
 
 
@@ -780,6 +1106,8 @@ func build(kind: String, spot: int) -> void:
 	towers.append(t)
 	spot_towers[spot] = t
 	(spot_nodes[spot] as Node3D).visible = false
+	_particles(to3d(t.pos, PILLAR_TOP + 0.1), Color(1, 0.95, 0.8, 0.9), 16, 2.0, 0.5, 4.0, 1.2, 80.0)
+	audio.play("coin", -6.0, 0.8)
 	_update_hud()
 
 
@@ -798,6 +1126,7 @@ func _sell(t: Tower) -> void:
 			remaining.append(b)
 	baits = remaining
 	t.node.queue_free()
+	audio.play("coin", -4.0)
 	_update_hud()
 
 
@@ -815,6 +1144,7 @@ func start_next_wave() -> void:
 	wave_clock = 0.0
 	next_wave += 1
 	wave_in_progress = true
+	audio.play("wave", -4.0)
 	show_toast("Dalga %d geliyor!" % next_wave)
 	_update_hud()
 
@@ -837,37 +1167,31 @@ func _spawn(kind: String) -> void:
 	c.model = c.node.get_node("Model") as Node3D
 	c.node.position = to3d(c.pos, _base_height(c))
 	c.model.rotation.y = _yaw(c.dir)
-	c.hp_bar = _make_bar(bar_hp_mat, 1.0)
-	c.sat_bar = _make_bar(bar_sat_mat, 1.12)
-	c.node.add_child(c.hp_bar)
+	var q := QuadMesh.new()
+	q.size = Vector2(0.45, 0.06)
+	c.sat_bar = MeshInstance3D.new()
+	c.sat_bar.mesh = q
+	c.sat_bar.material_override = bar_sat_mat
+	c.sat_bar.position = Vector3(0, 0.6, 0)
+	c.sat_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.sat_bar.visible = false
 	c.node.add_child(c.sat_bar)
 	actors.add_child(c.node)
 	creatures.append(c)
-
-
-func _make_bar(material: Material, height: float) -> MeshInstance3D:
-	var q := QuadMesh.new()
-	q.size = Vector2(0.7, 0.08)
-	var bar := MeshInstance3D.new()
-	bar.mesh = q
-	bar.material_override = material
-	bar.position = Vector3(0, height, 0)
-	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bar.visible = false
-	return bar
 
 
 func _check_wave_end() -> void:
 	if not wave_in_progress or spawn_queue.size() > 0 or creatures.size() > 0:
 		return
 	wave_in_progress = false
-	var bonus := Cfg.wave_bonus(next_wave)
-	gold += bonus
+	var bonus_gold := Cfg.wave_bonus(next_wave)
+	gold += bonus_gold
+	audio.play("coin")
 	_update_hud()
 	if next_wave >= Cfg.WAVES.size():
 		end_game(true)
 	else:
-		show_toast("Dalga %d bitti! +%d altın" % [next_wave, bonus])
+		show_toast("Dalga %d bitti! +%d altın" % [next_wave, bonus_gold])
 
 
 # MARK: Oyun döngüsü
@@ -880,8 +1204,9 @@ func _process(delta: float) -> void:
 		toast_label.modulate.a = clampf(toast_time / 0.5, 0.0, 1.0)
 	_update_effects(dt)
 	_update_shake(dt)
+	_animate_world()
 
-	if not game_over:
+	if state == "playing":
 		_update_abilities(dt)
 		_update_spawns(dt)
 		_update_piles(dt)
@@ -892,8 +1217,22 @@ func _process(delta: float) -> void:
 		if is_demo:
 			_run_demo(dt)
 		_update_buttons()
+	elif state == "menu" and take_shots:
+		_run_demo_menu(dt)
 	_update_dying(dt)
 	_sync_visuals(dt)
+
+
+func _animate_world() -> void:
+	for i in seaweeds.size():
+		var s: Node3D = seaweeds[i]
+		s.rotation.z = sin(clock * 1.6 + i * 0.7) * 0.12
+		s.rotation.x = cos(clock * 1.3 + i * 0.5) * 0.08
+	if god_bolt:
+		god_bolt.rotation.y = clock * 1.5
+		god_bolt.scale = Vector3.ONE * (1.0 + 0.08 * sin(clock * 5.0))
+	if god:
+		god.position.y = TEMPLE_TOP + sin(clock * 1.2) * 0.04
 
 
 func _update_abilities(dt: float) -> void:
@@ -915,8 +1254,11 @@ func _update_creatures(dt: float) -> void:
 		if c.data["jumps"]:
 			c.jump_clock += dt
 			var cycle := fmod(c.jump_clock, 2.6)
+			var was_air: bool = c.airborne
 			c.airborne = cycle > 1.7 and not c.eating and c.stun_timer <= 0.0
 			c.jump_phase = (cycle - 1.7) / 0.9 if c.airborne else 0.0
+			if was_air != c.airborne:
+				_particles(to3d(c.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 8, 1.6, 0.45, 5.0, 1.0, 50.0)
 
 		if c.stun_timer > 0.0:
 			c.stun_timer -= dt
@@ -981,6 +1323,8 @@ func _reach_gate(c: Creature) -> void:
 	c.death_type = "gate"
 	lives -= 1
 	_shake(0.25)
+	audio.play("gate", -2.0)
+	_particles(to3d(c.pos, 1.0), Color(1.0, 0.35, 0.3, 0.9), 14, 2.5, 0.5, 2.0, 1.4)
 	_update_hud()
 	if lives <= 0:
 		lives = 0
@@ -995,7 +1339,7 @@ func _update_towers(dt: float) -> void:
 			t.cooldown -= dt
 		if t.cooldown > 0.0:
 			continue
-		# menzildeki, yakalanabilecek, en önde giden canlı
+		# menzildeki, bu oltanın tutabildiği, en önde giden canlı
 		var best: Creature = null
 		for c in creatures:
 			if c.dying:
@@ -1010,15 +1354,16 @@ func _update_towers(dt: float) -> void:
 				best = c
 		if best == null:
 			continue
-		t.fisher.rotation.y = _yaw(best.pos - t.pos)   # atış anında hedefe dön
+		t.fisher.rotation.y = _yaw(best.pos - t.pos)
 		t.cooldown = float(t.data["cooldown"])
 		var tip: Vector3 = t.tip_position()
 		var b := Bait.new(t, best, to2d(tip), tip.y)
 		var r := 0.09 if t.kind == "jig" else 0.07
-		b.node = Models.part(Models.sphere(r, 8, 4), Models.mat(t.data["color"], 0.3, 0.6))
+		b.node = Models.part(Models.sphere(r, 8, 5), Models.mat(t.data["color"], 0.3, 0.6))
 		b.node.position = tip
 		actors.add_child(b.node)
 		baits.append(b)
+		audio.play("cast", -18.0, randf_range(0.9, 1.2))
 
 
 func _update_baits(dt: float) -> void:
@@ -1040,6 +1385,7 @@ func _update_baits(dt: float) -> void:
 
 func _resolve(b: Bait) -> void:
 	var td: Dictionary = b.tower.data
+	_particles(to3d(b.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 6, 1.4, 0.4, 5.0, 0.8, 45.0)
 	if td["slow"]:
 		for c in creatures:
 			if not c.dying and c.pos.distance_to(b.pos) < 45.0:
@@ -1052,31 +1398,37 @@ func _resolve(b: Bait) -> void:
 	if target.airborne and not td["air"]:
 		_float_text("kaçtı", target.pos, Color(1, 1, 1, 0.8))
 		return
-	if randf() < Cfg.catch_chance(b.tower.kind, target.kind):
-		target.hp -= int(td["power"])
-		if target.hp <= 0:
-			_caught(target, b.tower)
-		else:
-			_float_text("takıldı!", target.pos, Color.YELLOW)
+	var chance := Cfg.catch_chance(b.tower.kind, target.kind, int(bonus.get(b.tower.kind, 0)))
+	if randf() < chance:
+		_caught(target, b.tower)
 	else:
-		_float_text("kaçtı", target.pos, Color(1, 1, 1, 0.8))
+		_float_text("kaçtı", target.pos, Color(1, 1, 1, 0.8), 0.7)
+		audio.play("miss", -14.0)
 
 
 func _caught(c: Creature, t: Tower) -> void:
 	c.dying = true
 	c.death_type = "caught"
 	c.death_to = t.pos
+	caught_count += 1
 	gold += int(c.data["reward"])
 	_update_hud()
-	_float_text("+%d" % int(c.data["reward"]), c.pos, Color(1, 0.9, 0.3))
+	_float_text("Yakalandı! +%d" % int(c.data["reward"]), c.pos, COLOR_GOLD)
+	_particles(to3d(c.pos, WATER_Y + 0.1), Color(1.0, 0.9, 0.35, 1.0), 14, 2.6, 0.55, 3.0, 1.2)
+	_particles(to3d(c.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 10, 2.0, 0.5, 6.0, 1.0, 40.0)
+	audio.play("catch", -6.0)
+	audio.play("splash", -12.0)
 
 
-func _kill(c: Creature, label: String) -> void:
+func _god_kill(c: Creature, label: String, sound := "") -> void:
 	c.dying = true
 	c.death_type = "burst"
+	caught_count += 1
 	gold += int(c.data["reward"])
 	_update_hud()
-	_float_text("%s +%d" % [label, int(c.data["reward"])], c.pos, Color(1, 0.9, 0.3))
+	_float_text("%s +%d" % [label, int(c.data["reward"])], c.pos, COLOR_GOLD)
+	if sound != "":
+		audio.play(sound, -4.0)
 
 
 # MARK: Görsel senkron
@@ -1115,23 +1467,15 @@ func _sync_visuals(dt: float) -> void:
 			var wiggle := 22.0 if c.eating else 12.0
 			c.model.rotation.z = sin(clock * wiggle + c.wiggle_seed) * 0.12
 			c.model.rotation.x = -0.6 * cos(c.jump_phase * PI) if c.airborne else 0.0
-		# can ve doyma çubukları
-		c.hp_bar.visible = c.max_hp > 1 and not c.dying
-		if c.hp_bar.visible:
-			var ratio := clampf(float(c.hp) / c.max_hp, 0.0, 1.0)
-			c.hp_bar.scale = Vector3(maxf(ratio, 0.01), 1, 1)
-			c.hp_bar.position.x = -0.35 * (1.0 - ratio)
 		c.sat_bar.visible = c.satiety > 0.0 and not c.dying
 		if c.sat_bar.visible:
 			var sat := clampf(c.satiety / float(c.data["satiety"]), 0.0, 1.0)
 			c.sat_bar.scale = Vector3(maxf(sat, 0.01), 1, 1)
-			c.sat_bar.position.x = -0.35 * (1.0 - sat)
-			c.sat_bar.position.y = 1.0 if c.max_hp <= 1 else 1.12
+			c.sat_bar.position.x = -0.225 * (1.0 - sat)
 
 	for t in towers:
 		t.node.scale = Vector3.ONE * (0.2 + 0.8 * t.grow) * TOWER_SCALE
 
-	# yemler ve misinalar
 	line_mesh.clear_surfaces()
 	if baits.size() > 0:
 		line_mesh.surface_begin(Mesh.PRIMITIVE_LINES, line_material)
@@ -1143,7 +1487,6 @@ func _sync_visuals(dt: float) -> void:
 			line_mesh.surface_add_vertex(b.node.position)
 		line_mesh.surface_end()
 
-	# yem yığınları
 	for pile in piles:
 		var fade := clampf(pile.time_left, 0.0, 1.0)
 		pile.node.scale = Vector3.ONE * (0.4 + 0.6 * fade)
@@ -1163,27 +1506,30 @@ func throw_bait(p: Vector2) -> void:
 	fx.type = "throw"
 	fx.pos = p
 	fx.duration = 0.5
-	fx.node = Models.part(Models.sphere(0.16, 8, 5), Models.mat(Color(0.9, 0.5, 0.4), 0.6))
+	fx.node = Models.part(Models.sphere(0.16, 10, 6), Models.omat(Color(0.9, 0.5, 0.4)))
 	fx.node.position = god.global_position + Vector3(0, 1.6, 0)
 	actors.add_child(fx.node)
 	effects.append(fx)
+	audio.play("cast", -4.0, 0.7)
 
 
 func _land_bait(p: Vector2) -> void:
-	if game_over:
+	if state != "playing":
 		return
 	var pile := Pile.new(p)
 	pile.node = Node3D.new()
 	pile.node.position = to3d(p, 0.0)
 	var r := Cfg.BAIT_PILE_RADIUS / PX
 	pile.node.add_child(Models.part(Models.cylinder(r, r, 0.02, 32), Models.unshaded(Color(1.0, 0.6, 0.5, 0.25)), Vector3(0, WATER_Y + 0.03, 0)))
-	var crumb_mat := Models.mat(Color(0.9, 0.45, 0.35), 0.7)
+	var crumb_mat := Models.mat(Color(0.9, 0.45, 0.35))
 	for i in 9:
 		var off := Vector3(randf_range(-0.4, 0.4), randf_range(0.15, 0.7), randf_range(-0.4, 0.4))
-		pile.node.add_child(Models.part(Models.sphere(randf_range(0.05, 0.09), 6, 3), crumb_mat, off))
+		pile.node.add_child(Models.part(Models.sphere(randf_range(0.05, 0.09), 6, 4), crumb_mat, off))
 	actors.add_child(pile.node)
 	piles.append(pile)
 	_ring(p, Cfg.BAIT_PILE_RADIUS, Color(1, 0.7, 0.6, 0.8), 0.35)
+	_particles(to3d(p, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 18, 2.4, 0.55, 6.0, 1.3, 40.0)
+	audio.play("splash", -2.0)
 
 
 func _update_piles(dt: float) -> void:
@@ -1198,8 +1544,9 @@ func _update_piles(dt: float) -> void:
 
 
 func _burst(c: Creature) -> void:
-	_kill(c, "Çatladı!")
+	_god_kill(c, "Çatladı!", "pop")
 	_ring(c.pos, 30.0, COLOR_PINK, 0.35)
+	_particles(to3d(c.pos, SWIM_Y + 0.3), COLOR_PINK, 20, 3.0, 0.6, 3.0, 1.3)
 
 
 # MARK: Şimşek asası
@@ -1213,7 +1560,7 @@ func cast_lightning(p: Vector2) -> void:
 	var end := to3d(p, 0.2)
 	var bolt := Fx.new()
 	bolt.type = "bolt"
-	bolt.duration = 0.4
+	bolt.duration = 0.45
 	bolt.node = Node3D.new()
 	actors.add_child(bolt.node)
 	var core := Models.unshaded(Color(1, 1, 1, 1))
@@ -1228,6 +1575,10 @@ func cast_lightning(p: Vector2) -> void:
 			q += Vector3(randf_range(-0.45, 0.45), 0, randf_range(-0.3, 0.3))
 		_bolt_segment(bolt.node, prev, q, 0.12, core)
 		_bolt_segment(bolt.node, prev, q, 0.38, glow)
+		if i == 4 or i == 7:
+			var fork := q + Vector3(randf_range(-0.9, 0.9), -0.8, randf_range(-0.5, 0.5))
+			_bolt_segment(bolt.node, q, fork, 0.06, core)
+			_bolt_segment(bolt.node, q, fork, 0.2, glow)
 		prev = q
 	effects.append(bolt)
 
@@ -1243,16 +1594,17 @@ func cast_lightning(p: Vector2) -> void:
 	actors.add_child(omni)
 	effects.append(light)
 
-	flash_rect.color = Color(1, 1, 1, 0.25)
+	flash_rect.color = Color(0.85, 0.92, 1, 0.3)
 	_ring(p, Cfg.LIGHTNING_RADIUS, Color(0.7, 0.88, 1.0, 0.9), 0.5)
+	_particles(to3d(p, 0.6), Color(0.8, 0.92, 1.0, 1.0), 36, 4.5, 0.6, 4.0, 1.3)
+	_particles(to3d(p, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 24, 3.0, 0.7, 6.0, 1.5, 35.0)
 	_shake(0.35)
+	audio.play("thunder", 0.0)
 
 	for c in creatures:
 		if not c.dying and c.pos.distance_to(p) <= Cfg.LIGHTNING_RADIUS:
-			c.hp -= Cfg.LIGHTNING_DAMAGE
 			c.stun_timer = Cfg.LIGHTNING_STUN
-			if c.hp <= 0:
-				_kill(c, "Şimşek!")
+			_god_kill(c, "Şimşek!")
 
 
 func _bolt_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, material: Material) -> void:
@@ -1269,13 +1621,39 @@ func _bolt_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, materia
 
 # MARK: Efektler
 
-func _float_text(text: String, p: Vector2, color: Color) -> void:
+## Tek seferlik parçacık patlaması
+func _particles(pos: Vector3, color: Color, amount: int, speed: float, lifetime: float, gravity: float, size := 1.0, spread := 180.0) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.amount = amount
+	p.lifetime = lifetime
+	p.explosiveness = 0.95
+	p.mesh = particle_mesh
+	p.direction = Vector3.UP
+	p.spread = spread
+	p.initial_velocity_min = speed * 0.45
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -gravity, 0)
+	p.scale_amount_min = size * 0.6
+	p.scale_amount_max = size * 1.4
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 1))
+	curve.add_point(Vector2(1, 0))
+	p.scale_amount_curve = curve
+	p.color = color
+	p.position = pos
+	actors.add_child(p)
+	p.emitting = true
+	get_tree().create_timer(lifetime + 0.3).timeout.connect(p.queue_free)
+
+
+func _float_text(text: String, p: Vector2, color: Color, scale_factor := 1.0) -> void:
 	var fx := Fx.new()
 	fx.type = "text"
 	fx.duration = 0.8
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = 44
+	label.font_size = int(44 * scale_factor)
 	label.pixel_size = 0.0075
 	label.outline_size = 10
 	label.modulate = color
@@ -1297,12 +1675,7 @@ func _ring(p: Vector2, r: float, color: Color, duration: float) -> void:
 	fx.materials = [m, disc_m]
 	var n := Node3D.new()
 	n.position = to3d(p, WATER_Y + 0.06)
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.92
-	torus.outer_radius = 1.0
-	torus.rings = 32
-	torus.ring_segments = 4
-	n.add_child(Models.part(torus, m))
+	n.add_child(Models.part(Models.torus(0.92, 1.0), m))
 	n.add_child(Models.part(Models.cylinder(0.95, 0.95, 0.01, 32), disc_m))
 	fx.node = n
 	actors.add_child(n)
@@ -1320,8 +1693,8 @@ func _update_effects(dt: float) -> void:
 			"text":
 				var lbl := fx.node as Label3D
 				lbl.position.y += dt * 1.0
-				lbl.modulate.a = 1.0 - k
-				lbl.outline_modulate.a = 1.0 - k
+				lbl.modulate.a = 1.0 - k * k
+				lbl.outline_modulate.a = 1.0 - k * k
 			"ring":
 				var r: float = fx.radius * (0.3 + 0.7 * minf(1.0, k * 3.0))
 				fx.node.scale = Vector3(r, 1, r)
@@ -1366,53 +1739,58 @@ func _update_shake(dt: float) -> void:
 # MARK: Oyun sonu
 
 func end_game(won: bool) -> void:
-	if game_over:
+	if state != "playing":
 		return
-	game_over = true
+	state = "over"
 	armed = ""
 	_clear_selection()
 	_refresh_panel()
 
-	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.6)
-	bg.position = Vector2.ZERO
-	bg.size = Vector2(390, 844)
-	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	overlay = bg
-	ui.add_child(overlay)
-
-	var title := _make_label(30, HORIZONTAL_ALIGNMENT_CENTER)
-	title.text = "Geçit korundu!" if won else "Geçit düştü"
-	title.add_theme_color_override("font_color", Color.YELLOW if won else Color(1, 0.5, 0.5))
-	title.position = Vector2(0, 320)
-	title.size = Vector2(390, 44)
-	overlay.add_child(title)
-
-	var detail := _make_label(18, HORIZONTAL_ALIGNMENT_CENTER)
+	var stars := 0
+	var earned := Cfg.LOSS_DIAMONDS
 	if won:
-		var stars := 3 if lives >= 18 else (2 if lives >= 10 else 1)
-		detail.text = "%d yıldız · Kalan can: %d" % [stars, lives]
-	else:
-		detail.text = "Dalga %d/%d" % [next_wave, Cfg.WAVES.size()]
-	detail.position = Vector2(0, 370)
-	detail.size = Vector2(390, 30)
-	overlay.add_child(detail)
+		stars = 3 if lives >= 18 else (2 if lives >= 10 else 1)
+		earned = int(Cfg.STAR_DIAMONDS[stars])
+		profile.best_stars = maxi(profile.best_stars, stars)
+	profile.diamonds += earned
+	profile.save()
+	audio.play("win" if won else "lose")
 
-	var restart := Button.new()
-	restart.text = "Tekrar oyna"
-	restart.add_theme_font_size_override("font_size", 18)
-	restart.position = Vector2(95, 430)
-	restart.size = Vector2(200, 56)
-	restart.pressed.connect(reset_game)
-	overlay.add_child(restart)
+	var box := _open_screen("Geçit korundu!" if won else "Geçit düştü", 430)
+	if won:
+		_text(box, "★ ".repeat(stars).strip_edges() + "   (%d/3 yıldız)" % stars, 28, COLOR_GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "Kalan can: %d   Yakalanan: %d" % [lives, caught_count], 17, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "Kazandığın elmas: +%d" % earned, 20, COLOR_DIAMOND, HORIZONTAL_ALIGNMENT_CENTER)
+	_make_button("Tekrar oyna", Color(0.22, 0.68, 0.4), Vector2(318, 60), show_prep, box, 20)
+	_make_button("Menü", Color(0.4, 0.4, 0.45), Vector2(318, 52), show_menu, box, 18)
 
 	if is_demo:
-		print("DEMO_RESULT %s lives=%d gold=%d wave=%d towers=%d" % ["won" if won else "lost", lives, gold, next_wave, towers.size()])
+		print("DEMO_RESULT %s lives=%d gold=%d wave=%d towers=%d caught=%d" % ["won" if won else "lost", lives, gold, next_wave, towers.size(), caught_count])
 		if not take_shots:
 			get_tree().quit()
 
 
 # MARK: Demo modu
+
+## Ekran görüntüsü modunda menü ekranlarını sırayla açıp görüntü alır
+func _run_demo_menu(dt: float) -> void:
+	demo_menu_clock += dt
+	var steps := [
+		[0.8, func(): _take_shot("menu", false)],
+		[1.2, func(): show_shop()],
+		[1.8, func(): _take_shot("shop", false)],
+		[2.2, func(): show_prep()],
+		[2.5, func():
+			prep_choice = {"karides": true}
+			show_prep()],
+		[3.0, func(): _take_shot("prep", false)],
+		[3.4, func(): start_round(["karides"])],
+	]
+	while demo_menu_step < steps.size() and demo_menu_clock >= steps[demo_menu_step][0]:
+		var f: Callable = steps[demo_menu_step][1]
+		demo_menu_step += 1
+		f.call()
+
 
 func _run_demo(dt: float) -> void:
 	demo_clock += dt
@@ -1441,7 +1819,7 @@ func _run_demo(dt: float) -> void:
 		_take_shot(shot_name, shot_times.is_empty())
 	if demo_log_clock >= 5.0:
 		demo_log_clock = 0.0
-		print("DEMO t=%.0f wave=%d lives=%d gold=%d towers=%d creatures=%d piles=%d" % [demo_clock, next_wave, lives, gold, towers.size(), _living_count(), piles.size()])
+		print("DEMO t=%.0f wave=%d lives=%d gold=%d towers=%d creatures=%d caught=%d" % [demo_clock, next_wave, lives, gold, towers.size(), _living_count(), caught_count])
 
 
 ## Ekran görüntüsünü JPG + base64 olarak log'a yazar (CI'da görüntüyü okumak için)
