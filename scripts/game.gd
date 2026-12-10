@@ -867,7 +867,7 @@ func _make_button(text: String, color: Color, min_size: Vector2, on_press: Calla
 	gloss.offset_top = 5
 	gloss.add_theme_stylebox_override("panel", _box_style(Color(1, 1, 1, 0.2), 10, 0, 0))
 	b.add_child(gloss)
-	var h := HBoxContainer.new()
+	var h := BoxContainer.new()
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.anchor_right = 1.0
 	h.anchor_bottom = 1.0
