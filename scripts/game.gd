@@ -1011,7 +1011,7 @@ func show_toast(text: String) -> void:
 	toast_panel.reset_size()
 	await get_tree().process_frame
 	toast_panel.reset_size()
-	toast_panel.position = Vector2((390.0 - toast_panel.size.x) / 2.0, 96)
+	toast_panel.position = Vector2((390.0 - toast_panel.size.x) / 2.0, 300)
 	toast_panel.pivot_offset = toast_panel.size / 2.0
 	toast_panel.modulate.a = 1.0
 	_pop(toast_panel, 0.3)

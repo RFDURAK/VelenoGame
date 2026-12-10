@@ -6,6 +6,8 @@ Tasarım dokümanı: https://claude.ai/artifact/6nb6Fyk2YY6jN8MXek4QQ4
 
 ## Prototip (v0.2) neleri içeriyor
 
+- **Sempatik arayüz (v0.3):** Kalın kenarlı, basınca esneyen oyuncak düğmeler; kodla çizilen ikonlar (`scripts/ui_icon.gd`); alt sekme çubuğu (Mağaza, Ana sayfa, Çanta); menüde kamera tanrıya yaklaşır; açılan kartlar zıplayarak gelir; yakalanan her canlıdan altın sayaca uçar; günlük ödülde elmaslar uçar; oyun sonunda yıldızlar tek tek çıkar.
+- **Tepkiler ve animasyon (v0.3):** Oyunda sol alttaki baloncuk düğmesiyle tepki (Harika!, Hahaha!, Grr!, Vay!) gönderilir, tanrı konuşma balonuyla söyler. Tanrı geçide biri girince kızar, dalga bitince sevinir; oltacılar atışta savurur, yakalayınca zıplar ve bazen konuşur; canlılar doğarken belirir, yüzerken esner, yemden kaçınca sıçrar, yakalanınca döner.
 - **Ana menü:** Oyna, Günlük ödül, Mağaza, Çanta, Ses aç/kapa. İlerleme telefonda kaydedilir (`user://save.json`).
 - **Yakalama ihtimali:** Canlıların canı yok. Her olta belirli canlıları tutar ve her atışta rastgele bir yakalama ihtimali vardır (örn. LRF hamsi %40, Surf yengeç %50). Bir canlı birden fazla oltada tutulabilir. Olta seçiliyken her canlının ihtimali ekranda yazar. Tablo: `scripts/config.gd` içindeki `CATCH`.
 - **Sahte yemler (kalıcı):** Mağazadan elmasla alınır, çantada kalır, her turda kendi oltasının ihtimalini artırır (örn. Surf rapala: Surf %50 -> %60).
