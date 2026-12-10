@@ -4,19 +4,22 @@ Su yüzeyinde duran, şimşek asalı bir deniz tanrısının su altı koridorlar
 
 Tasarım dokümanı: https://claude.ai/artifact/6nb6Fyk2YY6jN8MXek4QQ4
 
-## Prototip (v0.1) neleri içeriyor
+## Prototip (v0.2) neleri içeriyor
 
-- Tek harita, kıvrımlı tek koridor, dikey ekran.
-- 6 dalga; 4 su canlısı: Hamsi, İstavrit, Yengeç, Uçan balık (zıplarken yalnızca Aji ve Surf yakalar).
-- 5 olta kulesi: LRF, Surf, Spin, Jig, Aji. Yem mermidir; her atışta tasarım dokümanındaki tabloya göre yakalama şansı vardır (Yüksek %80, Orta %50, Düşük %20, yakalayamaz).
-  - Spin'in döner kaşığı düştüğü yerdeki canlıları yavaşlatır.
-  - Surf ve Jig başarılı atışta 2 "can" götürür.
-- Can (20) ve altın (250 başlangıç, öldürme ödülü, dalga bonusu). Oltalar %70 iadeyle toplanabilir.
-- **Şimşek asası:** butona bas, koridorda bir yere dokun. Alan hasarı + kısa sersemletme, 30 sn bekleme.
-- **Yem at:** butona bas, koridorda bir yere dokun. Canlılar yem yığınında durup yer; doyma çubuğu (pembe) dolan canlı çatlar. Stok 3, her 8 sn'de 1 yenilenir.
-- **3D görünüm:** eğik kamera, ışık ve gölge, sığ lagün suyu, kum koridor, kayalar ve mercanlar. Canlılar, oltacılar, tanrı ve tapınak şimdilik basit şekillerden yapılmış low-poly yer tutucular; `models/` klasörüne aynı isimle `.glb` koyunca gerçek model kullanılır (bkz. `models/README.md`).
+- **Ana menü:** Oyna, Günlük ödül, Mağaza, Çanta, Ses aç/kapa. İlerleme telefonda kaydedilir (`user://save.json`).
+- **Yakalama ihtimali:** Canlıların canı yok. Her olta belirli canlıları tutar ve her atışta rastgele bir yakalama ihtimali vardır (örn. LRF hamsi %40, Surf yengeç %50). Bir canlı birden fazla oltada tutulabilir. Olta seçiliyken her canlının ihtimali ekranda yazar. Tablo: `scripts/config.gd` içindeki `CATCH`.
+- **Sahte yemler (kalıcı):** Mağazadan elmasla alınır, çantada kalır, her turda kendi oltasının ihtimalini artırır (örn. Surf rapala: Surf %50 -> %60).
+- **Canlı yemler (tek tur):** Mağazadan alınır, tur başında seçilir, o tur ilgili oltalara ek ihtimal verir ve harcanır.
+- **Günlük ödül:** 7 günlük seri; elmas ve canlı yem verir. Bir gün atlanırsa seri baştan başlar.
+- **Elmas:** Kazanınca yıldız sayısına göre 10/20/30, kaybedince 3 elmas.
+- Tek harita, 6 dalga; 4 su canlısı: Hamsi, İstavrit, Yengeç, Uçan balık. 5 olta: LRF, Surf, Spin, Jig, Aji.
+- **Şimşek asası:** butona bas, koridorda bir yere dokun; alandaki canlıları yakalar, 30 sn bekleme.
+- **Yem at:** canlılar yem yığınında durup yer; doyma çubuğu dolan canlı çatlar. Stok 3, her 8 sn'de 1 yenilenir.
+- **Görünüm:** 3D eğik kamera, çizgi film tarzı (toon) gölgelendirme ve dış hatlar, detaylı yer tutucu modeller, parçacık efektleri (su sıçraması, yakalama, şimşek, kabarcıklar), sallanan yosunlar.
+- **Sesler:** Atış, suya düşme, yakalama, kaçırma, şimşek, para, dalga, kazanma/kaybetme efektleri, deniz ambiyansı ve basit müzik. Hepsi kodla üretiliyor; `sounds/<isim>.wav` veya `.ogg` koyunca gerçek ses kullanılır (isimler `scripts/audio.gd` içinde).
+- Modeller: `models/` klasörüne aynı isimle `.glb` koyunca gerçek model kullanılır (bkz. `models/README.md`).
 
-Tüm denge sayıları `scripts/config.gd`, 3D sahne ve oyun `scripts/game.gd`, yer tutucu modeller `scripts/models.gd` dosyasında.
+Tüm denge sayıları ve mağaza fiyatları `scripts/config.gd`, oyun ve menüler `scripts/game.gd`, kayıt `scripts/profile.gd`, sesler `scripts/audio.gd`, yer tutucu modeller `scripts/models.gd` dosyasında.
 
 ## Bilgisayarda (Windows) oynamak
 
