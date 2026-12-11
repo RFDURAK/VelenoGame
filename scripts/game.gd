@@ -9,10 +9,7 @@ const Cfg = preload("res://scripts/config.gd")
 const Models = preload("res://scripts/models.gd")
 const Profile = preload("res://scripts/profile.gd")
 const AudioBank = preload("res://scripts/audio.gd")
-const WaterShader = preload("res://shaders/water.gdshader")
-const SeabedShader = preload("res://shaders/seabed.gdshader")
 const VignetteShader = preload("res://shaders/vignette.gdshader")
-const WhirlShader = preload("res://shaders/whirlpool.gdshader")
 const UIIcon = preload("res://scripts/ui_icon.gd")
 const UISkin = preload("res://scripts/ui_skin.gd")
 const INK := Color("0A1931")             # kalın çizgi / yazı kenarı rengi (Stitch: ocean-abyss)
@@ -139,7 +136,7 @@ class Bait:
 	var dest: Vector2
 	var start_h := 2.0
 	var total := 1.0
-	var node: MeshInstance3D
+	var node: Node3D
 
 	func _init(t: Tower, c: Creature, start2d: Vector2, height: float) -> void:
 		tower = t
@@ -226,9 +223,7 @@ var line_mesh: ImmediateMesh
 var line_material: StandardMaterial3D
 var range_disc: MeshInstance3D
 var god: Node3D
-var god_bolt: Node3D
 var staff_tip: Node3D
-var gate_shield: Node3D
 var bar_sat_mat: StandardMaterial3D
 var particle_mesh: QuadMesh
 var spark_mesh: QuadMesh
@@ -423,13 +418,11 @@ func _build_world() -> void:
 	cam_offset = camera.position - target
 
 	# deniz tabanı
-	var seabed_mat := ShaderMaterial.new()
-	seabed_mat.shader = SeabedShader
-	add_child(Models.part(_plane(Vector2(40, 50)), seabed_mat, Vector3(0, -0.02, -2)))
+	add_child(Models.part(_plane(Vector2(40, 50)), Models.textured("tex_seabed.jpg", Color.WHITE, 0.25), Vector3(0, -0.02, -2)))
 
 	# kum koridor
-	var sand := Models.mat(Color(0.98, 0.85, 0.58))
-	var sand_edge := Models.mat(Color(0.62, 0.48, 0.3))
+	var sand := Models.textured("tex_sand_path.jpg", Color.WHITE, 0.6)
+	var sand_edge := Models.textured("tex_sand_path.jpg", Color(0.62, 0.5, 0.36), 0.6)
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])
 		var b := to3d(PATH_POINTS[i + 1])
@@ -455,19 +448,9 @@ func _build_world() -> void:
 		_add_foam(to3d(sp, WATER_Y + 0.02), 0.95, i * 0.7)
 		var marker := Node3D.new()
 		marker.position = to3d(sp, PILLAR_TOP + 0.02)
-		var ring := MeshInstance3D.new()
-		ring.mesh = Models.torus(0.3, 0.38)
-		ring.material_override = Models.unshaded(Color(1, 1, 1, 0.75))
+		var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
 		ring.name = "Ring"
 		marker.add_child(ring)
-		var plus := Label3D.new()
-		plus.text = "+"
-		plus.font_size = 64
-		plus.pixel_size = 0.008
-		plus.outline_size = 12
-		plus.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		plus.position = Vector3(0, 0.2, 0)
-		marker.add_child(plus)
 		add_child(marker)
 		spot_nodes.append(marker)
 
@@ -481,20 +464,13 @@ func _build_world() -> void:
 	god.rotation.y = PI   # yüzü kameraya dönük
 	add_child(god)
 	staff_tip = god.find_child("StaffTip", true, false) as Node3D
-	god_bolt = god.find_child("Bolt", true, false) as Node3D
 	var gate := Models.make_gate()
 	gate.position = to3d(PATH_POINTS[PATH_POINTS.size() - 1]) + Vector3(0, 0, 0.3)
 	add_child(gate)
-	gate_shield = gate.find_child("Shield", true, false) as Node3D
 
 	var water := MeshInstance3D.new()
-	var plane := _plane(Vector2(40, 50))
-	plane.subdivide_width = 40
-	plane.subdivide_depth = 50
-	water.mesh = plane
-	var wmat := ShaderMaterial.new()
-	wmat.shader = WaterShader
-	water.material_override = wmat
+	water.mesh = _plane(Vector2(40, 50))
+	water.material_override = Models.textured("tex_water_surface.jpg", Color(1, 1, 1, 0.2), 0.2)
 	water.position = Vector3(0, WATER_Y, -2)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
@@ -2042,9 +2018,6 @@ func _animate_world() -> void:
 		var s: Node3D = seaweeds[i]
 		s.rotation.z = sin(clock * 1.6 + i * 0.7) * 0.12
 		s.rotation.x = cos(clock * 1.3 + i * 0.5) * 0.08
-	if god_bolt:
-		god_bolt.rotation.y = clock * 1.5
-		god_bolt.scale = Vector3.ONE * (1.0 + 0.08 * sin(clock * 5.0))
 	if god:
 		var dt := get_process_delta_time()
 		god_hop = maxf(0.0, god_hop - dt)
@@ -2189,8 +2162,8 @@ func _update_towers(dt: float) -> void:
 		t.cast_t = 0.35
 		var tip: Vector3 = t.tip_position()
 		var b := Bait.new(t, best, to2d(tip), tip.y)
-		var r := 0.09 if t.kind == "jig" else 0.07
-		b.node = Models.part(Models.sphere(r, 8, 5), Models.mat(t.data["color"], 0.3, 0.6))
+		var r := 1.3 if t.kind == "jig" else 1.0
+		b.node = Models.sprite("fx_bait_ball", Models.SPRITE_SIZE["fx_bait_ball"] * r, BaseMaterial3D.BILLBOARD_ENABLED)
 		b.node.position = tip
 		actors.add_child(b.node)
 		baits.append(b)
@@ -2370,8 +2343,6 @@ func _sync_visuals(dt: float) -> void:
 		pile.node.scale = Vector3.ONE * (0.4 + 0.6 * fade)
 		pile.node.rotation.y += dt * 0.6
 
-	if gate_shield:
-		gate_shield.scale.y = 0.95 + 0.05 * sin(clock * 3.0)
 
 
 # MARK: Yem atma
@@ -2384,7 +2355,7 @@ func throw_bait(p: Vector2) -> void:
 	fx.type = "throw"
 	fx.pos = p
 	fx.duration = 0.5
-	fx.node = Models.part(Models.sphere(0.16, 10, 6), Models.omat(Color(0.9, 0.5, 0.4)))
+	fx.node = Models.sprite("fx_bait_pile", 0.5, BaseMaterial3D.BILLBOARD_ENABLED)
 	fx.node.position = god.global_position + Vector3(0, 1.6, 0)
 	actors.add_child(fx.node)
 	effects.append(fx)
@@ -2399,12 +2370,12 @@ func _land_bait(p: Vector2) -> void:
 	pile.node.position = to3d(p, 0.0)
 	var r := Cfg.BAIT_PILE_RADIUS / PX
 	pile.node.add_child(Models.part(Models.cylinder(r, r, 0.02, 32), Models.unshaded(Color(1.0, 0.6, 0.5, 0.25)), Vector3(0, WATER_Y + 0.03, 0)))
-	var crumb_mat := Models.mat(Color(0.9, 0.45, 0.35))
-	for i in 9:
-		var off := Vector3(randf_range(-0.4, 0.4), randf_range(0.15, 0.7), randf_range(-0.4, 0.4))
-		pile.node.add_child(Models.part(Models.sphere(randf_range(0.05, 0.09), 6, 4), crumb_mat, off))
+	var heap := Models.sprite("fx_bait_pile", Models.SPRITE_SIZE["fx_bait_pile"])
+	heap.position.y = WATER_Y - 0.1
+	pile.node.add_child(heap)
 	actors.add_child(pile.node)
 	piles.append(pile)
+	_fade_sprite("fx_splash", to3d(p, WATER_Y - 0.2), 0.5)
 	_ring(p, Cfg.BAIT_PILE_RADIUS, Color(1, 0.7, 0.6, 0.8), 0.35)
 	_particles(to3d(p, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 18, 2.4, 0.55, 6.0, 1.3, 40.0)
 	audio.play("splash", -2.0)
@@ -2447,20 +2418,14 @@ func cast_lightning(p: Vector2) -> void:
 	fx.type = "whirl"
 	fx.duration = 1.8
 	fx.radius = Cfg.LIGHTNING_RADIUS * 1.25 / PX
-	var q := QuadMesh.new()
-	q.size = Vector2(2, 2)
-	q.orientation = PlaneMesh.FACE_Y
-	var wm := ShaderMaterial.new()
-	wm.shader = WhirlShader
-	fx.materials = [wm]
-	var mi := MeshInstance3D.new()
-	mi.mesh = q
-	mi.material_override = wm
+	var mi := Models.flat("fx_whirlpool.png", 2.0)
+	fx.materials = [mi.material_override]
 	mi.position = to3d(p, WATER_Y + 0.06)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fx.node = mi
 	actors.add_child(mi)
 	effects.append(fx)
+
+	_fade_sprite("fx_lightning", to3d(p, WATER_Y), 0.6)
 
 	var light := Fx.new()
 	light.type = "light"
@@ -2490,19 +2455,18 @@ func cast_lightning(p: Vector2) -> void:
 			c.death_to = p
 
 
-func _bolt_segment(parent: Node3D, a: Vector3, b: Vector3, width: float, material: Material) -> void:
-	var length := a.distance_to(b)
-	if length < 0.001:
-		return
-	var seg := Models.part(Models.box(Vector3(width, width, length)), material)
-	seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(seg)
-	var mid := (a + b) / 2.0
-	var up := Vector3.UP if absf((b - a).normalized().dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
-	seg.look_at_from_position(mid, b, up)
-
-
 # MARK: Efektler
+
+## Stitch efekt resmi: kısa süre görünüp söner
+func _fade_sprite(file: String, pos: Vector3, duration: float) -> void:
+	var fx := Fx.new()
+	fx.type = "fade"
+	fx.duration = duration
+	fx.node = Models.sprite(file, Models.SPRITE_SIZE[file], BaseMaterial3D.BILLBOARD_ENABLED)
+	fx.node.position = pos
+	actors.add_child(fx.node)
+	effects.append(fx)
+
 
 ## Tek seferlik parçacık patlaması
 func _particles(pos: Vector3, color: Color, amount: int, speed: float, lifetime: float, gravity: float, size := 1.0, spread := 180.0, sparkle := false) -> void:
@@ -2596,9 +2560,10 @@ func _update_effects(dt: float) -> void:
 				var wk: float = minf(1.0, fx.t / 0.3) * minf(1.0, (fx.duration - fx.t) / 0.5)
 				var ws: float = fx.radius * (0.6 + 0.4 * minf(1.0, fx.t / 0.3))
 				fx.node.scale = Vector3(ws, 1, ws)
-				var wsm := fx.materials[0] as ShaderMaterial
-				wsm.set_shader_parameter("fade", wk)
-				wsm.set_shader_parameter("spin", fx.t * 9.0)
+				(fx.materials[0] as StandardMaterial3D).albedo_color.a = wk
+				fx.node.rotation.y = -fx.t * 9.0
+			"fade":
+				(fx.node.get_node("Sprite") as Sprite3D).modulate.a = 1.0 - k * k
 			"glow":
 				var gs: float = fx.radius * (0.5 + 0.7 * sqrt(k))
 				fx.node.scale = Vector3(gs, gs, gs)
