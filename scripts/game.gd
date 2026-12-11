@@ -259,6 +259,9 @@ var wave_btn: Button
 var tower_btns: Array = []    # [Button, tür]
 var screen: Control           # açık menü ekranı (yoksa null)
 var screen_scroll: ScrollContainer   # açık ekranın kaydırılan içeriği
+var screen_hscroll: ScrollContainer  # yana kaydırılan içerik (bölüm haritası)
+var drag_hscroll0 := 0
+var drag_axis := 0              # 1 dikey, 2 yatay
 var drag_from := Vector2.ZERO
 var drag_scroll0 := 0
 var drag_moved := false      # parmak kaydırdıysa bırakınca düğme basılmasın
@@ -1677,6 +1680,7 @@ func _open_screen(title: String, card_height := 600.0, head_color := C_DEEP, wit
 	close.add_child(x)
 	card.add_child(close)
 
+	screen_hscroll = null
 	var scroll := ScrollContainer.new()   # uzun listeler parmakla kaydırılır (_input)
 	scroll.position = Vector2(14, 46)
 	scroll.size = Vector2(330, card_height - 60)
@@ -1915,16 +1919,25 @@ func show_bag() -> void:
 func show_levels() -> void:
 	var box := _open_screen("Bölümler", 640, C_DEEP)
 	# Stitch Türkiye haritası üzerinde bölüm noktaları (konumlar Cfg.LEVELS "map", haritaya oranla)
+	# yatay Stitch haritası kırpılmadan, kart yüksekliğinde; parmakla yana kaydırılır
+	var hs := ScrollContainer.new()
+	hs.custom_minimum_size = Vector2(330, 560)
+	hs.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	hs.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	box.add_child(hs)
+	screen_hscroll = hs
+	var mtex: Texture2D = load("res://art/ui/map_turkey.jpg")
 	var holder := Control.new()
-	holder.custom_minimum_size = Vector2(320, 560)
-	box.add_child(holder)
+	holder.custom_minimum_size = Vector2(560.0 * mtex.get_width() / mtex.get_height(), 560)
+	hs.add_child(holder)
 	var map := TextureRect.new()
-	map.texture = load("res://art/ui/map_turkey.jpg")
+	map.texture = mtex
 	map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	map.stretch_mode = TextureRect.STRETCH_SCALE
-	map.position = Vector2((320.0 - 312.0) / 2.0, 0)
-	map.size = Vector2(312, 560)
+	map.size = holder.custom_minimum_size
 	holder.add_child(map)
+	var sel_x: float = (Cfg.LEVELS[profile.level]["map"] as Vector2).x * map.size.x
+	(func(): if is_instance_valid(hs): hs.scroll_horizontal = int(sel_x - 165.0)).call_deferred()
 	for i in Cfg.LEVELS.size():
 		var lv: Dictionary = Cfg.LEVELS[i]
 		var open := i < profile.level_stars.size()
@@ -1948,7 +1961,9 @@ func show_levels() -> void:
 		var name_l := _make_label(12, HORIZONTAL_ALIGNMENT_CENTER)
 		name_l.text = lv["title"] + (("\n%d/3 yıldız" % int(profile.level_stars[i])) if done else "")
 		name_l.size = Vector2(110, 34)
-		name_l.position = Vector2(clampf(p.x - 55.0, 0.0, 210.0), p.y + s / 2.0 - 4.0)
+		name_l.position = Vector2(maxf(p.x - 55.0, 0.0), p.y + s / 2.0 - 4.0)
+		if lv.get("map_label_up", false):   # yakın iki nokta yazıları üst üste binmesin
+			name_l.position.y = p.y - s / 2.0 - (34.0 if done else 18.0)
 		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(name_l)
 
@@ -2357,15 +2372,21 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			drag_from = event.position
 			drag_scroll0 = screen_scroll.scroll_vertical
+			drag_hscroll0 = screen_hscroll.scroll_horizontal if is_instance_valid(screen_hscroll) else 0
 			drag_moved = false
+			drag_axis = 0
 		elif drag_moved:
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
-		var dy: float = (event.position - drag_from).y
-		if not drag_moved and absf(dy) > 12.0 and screen_scroll.get_global_rect().has_point(drag_from):
+		var dv: Vector2 = event.position - drag_from
+		if not drag_moved and dv.length() > 12.0 and screen_scroll.get_global_rect().has_point(drag_from):
 			drag_moved = true
-		if drag_moved:
-			screen_scroll.scroll_vertical = drag_scroll0 - int(dy)
+			var h_ok := is_instance_valid(screen_hscroll) and screen_hscroll.get_global_rect().has_point(drag_from)
+			drag_axis = 2 if h_ok and absf(dv.x) > absf(dv.y) else 1
+		if drag_axis == 1:
+			screen_scroll.scroll_vertical = drag_scroll0 - int(dv.y)
+		elif drag_axis == 2:
+			screen_hscroll.scroll_horizontal = drag_hscroll0 - int(dv.x)
 
 
 func _process(delta: float) -> void:
