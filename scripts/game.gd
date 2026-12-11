@@ -600,6 +600,14 @@ func _shockwave(p: Vector2, r: float, color: Color, duration := 0.45) -> void:
 	effects.append(fx)
 
 
+## Yere yatık, dikdörtgen Stitch resmi
+func _strip(file: String, size: Vector2) -> MeshInstance3D:
+	var q := QuadMesh.new()
+	q.size = size
+	q.orientation = PlaneMesh.FACE_Y
+	return Models.part(q, Models.textured(file))
+
+
 func _plane(size: Vector2) -> PlaneMesh:
 	var p := PlaneMesh.new()
 	p.size = size
@@ -664,9 +672,9 @@ func _build_level() -> void:
 	add_child(level_root)
 	var lv: Dictionary = Cfg.LEVELS[profile.level]
 	world_env.background_color = lv["bg"]
-	level_root.add_child(Models.part(_plane(Vector2(40, 50)), Models.textured(lv["seabed"], Color.WHITE, 0.12), Vector3(0, -0.02, -2)))
-	var water := Models.textured(lv["channel"], Color.WHITE, 0.5)
-	var edge := Models.textured(lv["channel"], Color(0.55, 0.6, 0.75), 0.5)
+	level_root.add_child(Models.part(_plane(Vector2(40, 50)), Models.textured(lv["seabed"], Color.WHITE, 0.06), Vector3(0, -0.02, -2)))
+	var water := Models.textured(lv["channel"], Color.WHITE, 0.25)
+	var edge := Models.textured(lv["channel"], Color(0.55, 0.6, 0.75), 0.25)
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])
 		var b := to3d(PATH_POINTS[i + 1])
@@ -680,6 +688,15 @@ func _build_level() -> void:
 	for p in PATH_POINTS:
 		level_root.add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 16), water, to3d(p, 0.03)))
 		level_root.add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 16), edge, to3d(p, 0.01)))
+	# Stitch kıyı şeritleri (sol/sağ), üstte tapınaklı yar ve su üstünde güneş ışığı
+	for side in [-1, 1]:
+		for k in 7:
+			var q := _strip("bg_shore_left.jpg" if side < 0 else "bg_shore_right.jpg", Vector2(1.43, 4.6))
+			q.position = Vector3(side * 4.95, 0.05, -15.0 + k * 4.6)
+			level_root.add_child(q)
+	var cliff := _strip("bg_cliff_top.jpg", Vector2(14.0, 7.9))
+	cliff.position = Vector3(0, 0.04, to3d(GOD_POS).z - 3.4)
+	level_root.add_child(cliff)
 	_build_decor()
 
 
@@ -720,6 +737,18 @@ func _build_ui() -> void:
 	ui_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.theme = th
 	ui.add_child(ui_root)
+	# Stitch güneş ışını: suyun üstünde hafif, eklemeli (add) ışık
+	var beam := TextureRect.new()
+	beam.texture = load("res://models/bg_sunbeam.jpg")
+	beam.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	beam.stretch_mode = TextureRect.STRETCH_SCALE
+	beam.size = Vector2(390, 844)
+	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	beam.modulate = Color(1, 1, 1, 0.28)
+	var add_mat := CanvasItemMaterial.new()
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	beam.material = add_mat
+	ui_root.add_child(beam)
 
 	var vig := ColorRect.new()
 	vig.size = Vector2(390, 844)
@@ -1501,8 +1530,17 @@ func _open_screen(title: String, card_height := 600.0, head_color := C_DEEP, wit
 		ui_root.move_child(tab_root, -1)
 	ui_root.move_child(fly_layer, -1)
 	ui_root.move_child(flash_rect, -1)
+	if state == "menu":   # Stitch menü arka planı (güneşli liman)
+		var bgm := TextureRect.new()
+		bgm.texture = load("res://models/bg_menu.jpg")
+		bgm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bgm.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bgm.position = Vector2(0, 62)   # üst çubuk (logo, elmas) görünsün
+		bgm.size = Vector2(390, 782)
+		bgm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		screen.add_child(bgm)
 	var dim := ColorRect.new()
-	dim.color = Color(INK, 0.6)
+	dim.color = Color(INK, 0.3 if state == "menu" else 0.6)
 	dim.size = Vector2(390, 844)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	screen.add_child(dim)

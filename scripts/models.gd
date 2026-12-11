@@ -40,7 +40,8 @@ static func textured(file: String, color := Color.WHITE, tile := 0.0) -> Standar
 	if tile > 0.0:
 		m.uv1_triplanar = true
 		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3.ONE * tile
+		var tex: Texture2D = m.albedo_texture   # dik resim kare döşenip ezilmesin
+		m.uv1_scale = Vector3(tile, tile, tile * tex.get_width() / float(tex.get_height()))
 		m.texture_repeat = true
 	return m
 
