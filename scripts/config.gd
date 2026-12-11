@@ -168,6 +168,8 @@ static func catch_chance(tower_kind: String, creature_kind: String, bonus := 0, 
 const STAR_DIAMONDS := {1: 10, 2: 20, 3: 30}
 const LOSS_DIAMONDS := 3
 const STARTING_DIAMONDS := 100
+## Oltacı kilitleri (elmas). 0 = baştan açık. Kilitli oltacı bölümlerde kurulamaz.
+const TOWER_UNLOCK := {"lrf": 0, "surf": 0, "spin": 80, "jig": 120, "aji": 160, "net": 220}
 
 ## Günlük ödül: art arda giriş günlerine göre (7. günden sonra başa döner)
 const DAILY_REWARDS := [

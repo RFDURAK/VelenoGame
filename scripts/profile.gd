@@ -15,6 +15,7 @@ var caught: Dictionary = {}    # canlı id -> toplam yakalanan (keşfedilen bal�
 var level_stars: Array = [0]     # açılan her bölümün en iyi yıldızı (uzunluğu = açılan bölüm sayısı)
 var level := 0                  # seçili bölüm
 var tower_levels: Dictionary = {}   # olta türü -> seviye (1..MAX_LEVEL)
+var towers_owned: Array = []   # elmasla açılan oltacılar
 
 
 func load_data() -> void:
@@ -41,6 +42,7 @@ func load_data() -> void:
 		level_stars[i] = int(level_stars[i])
 	level = clampi(int(data.get("level", 0)), 0, level_stars.size() - 1)
 	tower_levels = data.get("tower_levels", {})
+	towers_owned = data.get("towers_owned", [])
 	caught = data.get("caught", {})
 	for k in caught.keys():
 		caught[k] = int(caught[k])
@@ -52,7 +54,7 @@ func save() -> void:
 		return
 	f.store_string(JSON.stringify({
 		"diamonds": diamonds, "lures": lures, "live": live,
-		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars, "caught": caught, "level_stars": level_stars, "level": level, "tower_levels": tower_levels,
+		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars, "caught": caught, "level_stars": level_stars, "level": level, "tower_levels": tower_levels, "towers_owned": towers_owned,
 	}))
 
 
@@ -145,6 +147,21 @@ func bonuses(selected_live: Array) -> Dictionary:
 		for t in lb["towers"]:
 			b[t] += int(lb["bonus"])
 	return b
+
+
+func has_tower(kind: String) -> bool:
+	return int(Cfg.TOWER_UNLOCK.get(kind, 0)) == 0 or towers_owned.has(kind)
+
+
+## Kilitli oltacıyı elmasla açar; başarılıysa true
+func buy_tower(kind: String) -> bool:
+	var price := int(Cfg.TOWER_UNLOCK.get(kind, 0))
+	if has_tower(kind) or diamonds < price:
+		return false
+	diamonds -= price
+	towers_owned.append(kind)
+	save()
+	return true
 
 
 func tower_level(kind: String) -> int:

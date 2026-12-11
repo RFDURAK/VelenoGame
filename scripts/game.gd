@@ -256,6 +256,10 @@ var bait_btn: Button
 var wave_btn: Button
 var tower_btns: Array = []    # [Button, tür]
 var screen: Control           # açık menü ekranı (yoksa null)
+var screen_scroll: ScrollContainer   # açık ekranın kaydırılan içeriği
+var drag_from := Vector2.ZERO
+var drag_scroll0 := 0
+var drag_moved := false      # parmak kaydırdıysa bırakınca düğme basılmasın
 var flash_rect: ColorRect
 var ui_root: Control
 var ui_font: FontVariation
@@ -1137,6 +1141,8 @@ func _refresh_panel() -> void:
 	elif selected_spot >= 0:
 		hint_label.text = "Bir olta seç"
 		for kind in Cfg.TOWER_ORDER:
+			if not profile.has_tower(kind):   # elmasla açılmayan oltacı kurulamaz
+				continue
 			var d: Dictionary = Cfg.TOWERS[kind]
 			var b := _make_button("%s\n%d" % [d["title"], d["cost"]], C_PAPER, Vector2(58, 68),
 				func(): _on_build(kind), null, 13)
@@ -1625,11 +1631,18 @@ func _open_screen(title: String, card_height := 600.0, head_color := C_DEEP, wit
 	close.add_child(x)
 	card.add_child(close)
 
+	var scroll := ScrollContainer.new()   # uzun listeler parmakla kaydırılır (_input)
+	scroll.position = Vector2(14, 46)
+	scroll.size = Vector2(330, card_height - 60)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	card.add_child(scroll)
+	screen_scroll = scroll
 	var box := VBoxContainer.new()
-	box.position = Vector2(14, 46)
-	box.size = Vector2(330, card_height - 60)
+	box.custom_minimum_size = Vector2(330, 0)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 8)
-	card.add_child(box)
+	scroll.add_child(box)
 	_fit_card.call_deferred(card, box, avail_top, avail_bottom)
 	return box
 
@@ -1641,6 +1654,7 @@ func _fit_card(card: Control, box: Control, top: float, bottom: float) -> void:
 	var need := box.get_combined_minimum_size().y + 66.0
 	var h := clampf(need, 160.0, bottom - top - 20.0)
 	card.size.y = h
+	(box.get_parent() as Control).size.y = h - 60.0
 	card.position.y = top + (bottom - top - h) / 2.0 + 10.0
 	card.pivot_offset = card.size / 2.0
 
@@ -1663,7 +1677,7 @@ func _text(parent: Node, text: String, size := 15, color := INK, align := HORIZO
 
 
 ## Mağaza / çanta satırı: ikon kutusu, başlık + açıklama, düğme
-func _row(parent: Node, title: String, desc: String, button_text: String, enabled: bool, color: Color, on_press: Callable, icon_kind := "lure", tint := Color.WHITE, btn_icon := "diamond") -> Button:
+func _row(parent: Node, title: String, desc: String, button_text: String, enabled: bool, color: Color, on_press: Callable, icon_kind := "lure", tint := Color.WHITE, btn_icon := "diamond", detail := Callable(), dim := false) -> Button:
 	var row := PanelContainer.new()
 	var sb := _box_style(Color.WHITE, 14, 3, 5)
 	sb.content_margin_left = 6
@@ -1672,6 +1686,7 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 	sb.content_margin_bottom = 6
 	row.add_theme_stylebox_override("panel", sb)
 	parent.add_child(row)
+	_tap_detail(row, detail)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	row.add_child(h)
@@ -1684,6 +1699,8 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.custom_minimum_size = Vector2(44, 64)
+		if dim:   # kilitli
+			tr.modulate = Color(0.25, 0.25, 0.3)
 		icon_box.add_child(tr)
 	else:
 		var ic := UIIcon.new(icon_kind, 38)
@@ -1788,7 +1805,7 @@ func show_shop() -> void:
 				if profile.buy_lure(id):
 					audio.play("coin")
 				show_shop()
-				_refresh_menu(), "res://art/ui/%s.png" % LURE_ICONS.get(id, "lure_rapala"), tower_col)
+				_refresh_menu(), "res://art/ui/%s.png" % LURE_ICONS.get(id, "lure_rapala"), tower_col, "diamond", func(): _lure_detail(id, show_shop))
 	_text(box, "Canlı yemler: tek tur, tur başında seçilir", 13, C_MUTED)
 	for id in Cfg.LIVE_ORDER:
 		var lb: Dictionary = Cfg.LIVE_BAITS[id]
@@ -1797,7 +1814,7 @@ func show_shop() -> void:
 				if profile.buy_live(id):
 					audio.play("coin")
 				show_shop()
-				_refresh_menu(), "worm")
+				_refresh_menu(), "worm", Color.WHITE, "diamond", func(): _live_detail(id, show_shop))
 
 
 func show_bag() -> void:
@@ -1816,12 +1833,20 @@ func show_bag() -> void:
 		var best := 0
 		for k in Cfg.CREATURES.keys():
 			best = maxi(best, roundi(Cfg.catch_chance(t, k, int(bonus[t]), lv) * 100.0))
+		if not profile.has_tower(t):   # kilitli: önce elmasla açılır
+			var price := int(Cfg.TOWER_UNLOCK[t])
+			_row(box, "%s  (kilitli)" % td["title"], "Bölümlerde kurmak için %d elmasla aç." % price, str(price), profile.diamonds >= price, C_GOLD, func():
+				if profile.buy_tower(t):
+					audio.play("coin", -4.0, 1.2)
+					_refresh_menu()
+					show_bag(), "res://models/fisher_%s_idle.png" % t, Color.WHITE, "diamond", func(): _tower_detail(t), true)
+			continue
 		_row(box, "%s  Sv.%d" % [td["title"], lv], "En iyi şans %%%d. Bu bölümde: %s" % [best, ", ".join(fish) if not fish.is_empty() else "yok"],
 			"MAKS" if maxed else str(cost), not maxed and profile.diamonds >= cost, C_PLAY, func():
 				if profile.upgrade_tower(t):
 					audio.play("coin", -4.0, 1.2)
 					_refresh_menu()
-					show_bag(), "res://models/fisher_%s_idle.png" % t)
+					show_bag(), "res://models/fisher_%s_idle.png" % t, Color.WHITE, "diamond", func(): _tower_detail(t))
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
@@ -1829,13 +1854,13 @@ func show_bag() -> void:
 		if Cfg.LURES.has(id):
 			var l: Dictionary = Cfg.LURES[id]
 			var tower_col: Color = Cfg.TOWERS[l["tower"]]["color"] if Cfg.TOWERS.has(l.get("tower", "")) else Color(0.95, 0.6, 0.2)
-			_bag_row(box, "lure", tower_col, l["title"], l["desc"])
+			_bag_row(box, "res://art/ui/%s.png" % LURE_ICONS.get(id, "lure_rapala"), Color.WHITE, l["title"], l["desc"], func(): _lure_detail(id, show_bag))
 	_text(box, "Canlı yemler", 14, C_MUTED)
 	var any := false
 	for id in Cfg.LIVE_ORDER:
 		if profile.live_count(id) > 0:
 			any = true
-			_bag_row(box, "worm", Color.WHITE, "%s  x%d" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id)], Cfg.LIVE_BAITS[id]["desc"])
+			_bag_row(box, "worm", Color.WHITE, "%s  x%d" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id)], Cfg.LIVE_BAITS[id]["desc"], func(): _live_detail(id, show_bag))
 	if not any:
 		_text(box, "Canlı yemin yok.", 13, Color(0.45, 0.5, 0.6))
 
@@ -1898,13 +1923,99 @@ func show_fish() -> void:
 		var n := int(profile.caught.get(k, 0))
 		if n > 0:
 			found += 1
-			_bag_row(box, "res://models/%s.png" % k, Color.WHITE, Cfg.CREATURES[k]["title"], "Yakalanan: %d  •  Ödül: %d altın\n%s" % [n, int(Cfg.CREATURES[k]["reward"]), Cfg.CREATURES[k].get("fact", "")])
+			_bag_row(box, "res://models/%s.png" % k, Color.WHITE, Cfg.CREATURES[k]["title"], "Yakalanan: %d  •  Ödül: %d altın\n%s" % [n, int(Cfg.CREATURES[k]["reward"]), Cfg.CREATURES[k].get("fact", "")], func(): _fish_detail(k))
 		else:
 			_bag_row(box, "res://models/%s.png" % k, Color(0, 0, 0, 0.85), "???", "Henüz keşfedilmedi. Yakalayınca açılır.")
 	_text(box, "Keşfedilen: %d / %d" % [found, Cfg.CREATURES.size()], 14, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: String) -> void:
+## Satıra dokununca (kaydırma değilse) ayrıntı ekranı açılır
+func _tap_detail(row: Control, detail: Callable) -> void:
+	if not detail.is_valid():
+		return
+	row.mouse_filter = Control.MOUSE_FILTER_PASS   # tekerlek/kaydırma listeye geçsin
+	row.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not e.pressed and not drag_moved:
+			audio.play("click", -6.0)
+			detail.call())
+
+
+## Ayrıntı ekranı: büyük resim, bilgi satırları, Geri
+func _show_detail(title: String, img: String, lines: Array, back: Callable) -> void:
+	var box := _open_screen(title, 640, C_DEEP)
+	var tr := TextureRect.new()
+	tr.texture = load(img)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(330, 170)
+	box.add_child(tr)
+	for ln in lines:
+		_text(box, ln, 14, INK if not ln.begins_with("•") else C_MUTED)
+	_make_button("Geri", C_FOAM, Vector2(330, 56), back, box, 18)
+
+
+func _tower_detail(t: String) -> void:
+	var td: Dictionary = Cfg.TOWERS[t]
+	var lv := profile.tower_level(t)
+	var bonus := profile.bonuses([])
+	var lines: Array = []
+	lines.append("Durum: " + ("açık" if profile.has_tower(t) else "kilitli, açmak için %d elmas" % int(Cfg.TOWER_UNLOCK[t])))
+	lines.append("Seviye: %d / %d" % [lv, Cfg.MAX_LEVEL])
+	lines.append("Yem: %s" % td["bait"])
+	lines.append("Kurma bedeli: %d altın" % int(td["cost"]))
+	lines.append("Menzil: %d   •   Atış arası: %.1f sn" % [int(td["range"]), float(td["cooldown"])])
+	if td["air"]:
+		lines.append("Zıplayan balıkları havada tutabilir")
+	if td["slow"]:
+		lines.append("Yemin düştüğü yerde balıklar yavaşlar")
+	lines.append("Tutabildikleri (yakalama şansı):")
+	for k in Cfg.CREATURES.keys():
+		var c := roundi(Cfg.catch_chance(t, k, int(bonus[t]), lv) * 100.0)
+		if c > 0:
+			lines.append("• %s  %%%d" % [Cfg.CREATURES[k]["title"], c])
+	_show_detail(td["title"], "res://models/fisher_%s_idle.png" % t, lines, show_bag)
+
+
+func _lure_detail(id: String, back: Callable) -> void:
+	var l: Dictionary = Cfg.LURES[id]
+	var tw: String = l.get("tower", "")
+	_show_detail(l["title"], "res://art/ui/%s.png" % LURE_ICONS.get(id, "lure_rapala"), [
+		l["desc"],
+		"Kullanan oltacı: %s" % (Cfg.TOWERS[tw]["title"] if Cfg.TOWERS.has(tw) else "-"),
+		"Kalıcıdır, her turda kendiliğinden çalışır.",
+		"Durum: " + ("sende" if profile.has_lure(id) else "satın alınmadı, %d elmas" % int(l["price"])),
+	], back)
+
+
+func _live_detail(id: String, back: Callable) -> void:
+	var lb: Dictionary = Cfg.LIVE_BAITS[id]
+	var names: Array = []
+	for tw in lb["towers"]:
+		names.append(Cfg.TOWERS[tw]["title"])
+	_show_detail(lb["title"], "res://art/icons/fish.png", [
+		lb["desc"],
+		"Kullanan oltacılar: %s" % ", ".join(names),
+		"Tek turluk: tur başında seçilir, 1 adet harcanır.",
+		"Elinde: %d   •   Fiyat: %d elmas" % [profile.live_count(id), int(lb["price"])],
+	], back)
+
+
+func _fish_detail(k: String) -> void:
+	var c: Dictionary = Cfg.CREATURES[k]
+	var lines: Array = [c.get("fact", ""), "Yakalanan: %d   •   Ödül: %d altın" % [int(profile.caught.get(k, 0)), int(c["reward"])]]
+	if c.get("bottom", false):
+		lines.append("Dipte yürür, yüzeye çıkmaz")
+	if c.get("jumps", false):
+		lines.append("Sudan zıplar: Surf ve Aji havada tutabilir")
+	lines.append("Hangi olta tutar:")
+	for t in Cfg.TOWER_ORDER:
+		var ch := roundi(Cfg.catch_chance(t, k) * 100.0)
+		if ch > 0:
+			lines.append("• %s  %%%d" % [Cfg.TOWERS[t]["title"], ch])
+	_show_detail(c["title"], "res://models/%s.png" % k, lines, show_fish)
+
+
+func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: String, detail := Callable()) -> void:
 	var row := PanelContainer.new()
 	var sb := _box_style(Color.WHITE, 14, 3, 5)
 	sb.content_margin_left = 6
@@ -1913,6 +2024,7 @@ func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: St
 	sb.content_margin_bottom = 6
 	row.add_theme_stylebox_override("panel", sb)
 	box.add_child(row)
+	_tap_detail(row, detail)
 	var h := HBoxContainer.new()
 	row.add_child(h)
 	if icon_kind.begins_with("res://"):   # Stitch resmi (olta, balık)
@@ -2180,6 +2292,25 @@ func _check_wave_end() -> void:
 
 
 # MARK: Oyun döngüsü
+
+## Menü listelerini parmakla kaydırma: 12 pikselden fazla sürüklenirse liste kayar, bırakınca dokunma iptal
+func _input(event: InputEvent) -> void:
+	if not is_instance_valid(screen_scroll):
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			drag_from = event.position
+			drag_scroll0 = screen_scroll.scroll_vertical
+			drag_moved = false
+		elif drag_moved:
+			get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		var dy: float = (event.position - drag_from).y
+		if not drag_moved and absf(dy) > 12.0 and screen_scroll.get_global_rect().has_point(drag_from):
+			drag_moved = true
+		if drag_moved:
+			screen_scroll.scroll_vertical = drag_scroll0 - int(dy)
+
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
