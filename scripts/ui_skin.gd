@@ -13,7 +13,7 @@ static func _rr_dist(p: Vector2, center: Vector2, half: Vector2, r: float) -> fl
 
 
 ## Yuvarlak köşeli, üstten alta renk geçişli, üstte parlama şeridi ve altta koyu "dudak" olan kutu
-static func box(color: Color, radius := 16, border := 3, lip := 7, gloss := true) -> StyleBoxTexture:
+static func box(color: Color, radius := 16, border := 3, lip := 7, gloss := true) -> StyleBox:
 	var key := "%s|%d|%d|%d|%s" % [color.to_html(), radius, border, lip, gloss]
 	if _cache.has(key):
 		return _cache[key]
@@ -149,29 +149,46 @@ static func _stitch_file(color: Color) -> String:
 	return "ui_btn_blue"
 
 
-static func _stitch_box(color: Color, lip: int) -> StyleBoxTexture:
+static func _stitch_box(color: Color, lip: int) -> StyleBox:
 	var file := _stitch_file(color)
 	var path := UI_DIR + file + ".png"
 	if not ResourceLoader.exists(path):
 		return null
-	var img := (load(path) as Texture2D).get_image()
-	img.decompress()
+	var sb := StitchBox.new()
+	sb.tex = load(path)
+	var w := float(sb.tex.get_width())
+	var h := float(sb.tex.get_height())
 	var panel := file.begins_with("ui_panel")
-	# panel: 96 px genişliğe, düğme: 40 px yüksekliğe indir (en küçük düğme 46 px)
-	var s := 96.0 / img.get_width() if panel else 40.0 / img.get_height()
-	img.resize(maxi(8, roundi(img.get_width() * s)), maxi(8, roundi(img.get_height() * s)), Image.INTERPOLATE_LANCZOS)
-	var sb := StyleBoxTexture.new()
-	sb.texture = ImageTexture.create_from_image(img)
-	var mx := 22.0 if panel else img.get_height() / 2.0
-	var my := 22.0 if panel else img.get_height() * 0.45
-	sb.texture_margin_left = mx
-	sb.texture_margin_right = mx
-	sb.texture_margin_top = my
-	sb.texture_margin_bottom = my
+	# kenar payı resim pikselinde; ekranda kaç birim olacağı (ui) ayrı: resim küçültülmez, keskin kalır
+	sb.src_margin = Vector2(w * 0.12, h * 0.12) if panel else Vector2(h * 0.5, h * 0.45)
+	sb.ui_margin = Vector2(22, 22) if panel else Vector2(20, 18)
 	sb.content_margin_left = 8
 	sb.content_margin_right = 8
 	sb.content_margin_top = 4
 	sb.content_margin_bottom = 4 + lip
 	if lip <= 3 and not panel:   # basılı hali biraz koyu
-		sb.modulate_color = Color(0.85, 0.85, 0.85)
+		sb.tint = Color(0.85, 0.85, 0.85)
 	return sb
+
+
+## Tam çözünürlüklü 9 parçalı çizim. StyleBoxTexture kenar payını hem resimde hem ekranda aynı
+## kullandığı için büyük resmi küçültmek gerekiyordu (bulanık); bu sınıf ikisini ayırır.
+class StitchBox extends StyleBox:
+	@export var tex: Texture2D   # @export: duplicate() kopyalasın
+	@export var src_margin := Vector2(20, 20)
+	@export var ui_margin := Vector2(20, 20)
+	@export var tint := Color.WHITE
+
+	func _draw(ci: RID, rect: Rect2) -> void:
+		var sz := tex.get_size()
+		var um := Vector2(minf(ui_margin.x, rect.size.x / 2.0), minf(ui_margin.y, rect.size.y / 2.0))
+		var sx := [0.0, src_margin.x, sz.x - src_margin.x, sz.x]
+		var sy := [0.0, src_margin.y, sz.y - src_margin.y, sz.y]
+		var dx := [rect.position.x, rect.position.x + um.x, rect.end.x - um.x, rect.end.x]
+		var dy := [rect.position.y, rect.position.y + um.y, rect.end.y - um.y, rect.end.y]
+		for j in 3:
+			for i in 3:
+				var d := Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j])
+				if d.size.x <= 0.0 or d.size.y <= 0.0:
+					continue
+				RenderingServer.canvas_item_add_texture_rect_region(ci, d, tex.get_rid(), Rect2(sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j]), tint)

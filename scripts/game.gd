@@ -433,7 +433,6 @@ func _build_world() -> void:
 		pillar.position = to3d(sp)
 		spot_pillars.append(pillar)
 		add_child(pillar)
-		_add_foam(to3d(sp, WATER_Y + 0.02), 0.95, i * 0.7)
 		var marker := Node3D.new()
 		marker.position = to3d(sp, PILLAR_TOP + 0.02)
 		var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
@@ -744,7 +743,7 @@ func _build_ui() -> void:
 	beam.stretch_mode = TextureRect.STRETCH_SCALE
 	beam.size = Vector2(390, 844)
 	beam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	beam.modulate = Color(1, 1, 1, 0.28)
+	beam.modulate = Color(1, 1, 1, 0.18)
 	var add_mat := CanvasItemMaterial.new()
 	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	beam.material = add_mat
@@ -899,7 +898,7 @@ func _build_hud() -> void:
 	# duyuru şeridi
 	toast_panel = PanelContainer.new()
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tsb := UISkin.box(C_SUNNY, 18, 3, 6).duplicate() as StyleBoxTexture
+	var tsb := UISkin.box(C_SUNNY, 18, 3, 6).duplicate() as StyleBox
 	tsb.content_margin_left = 18
 	tsb.content_margin_right = 18
 	tsb.content_margin_top = 4
