@@ -8,9 +8,12 @@ const MODEL_DIR := "res://models/"
 
 ## Resimlerin oyundaki boyu (uzun kenar, birim). Olta resimleri kendi sütunuyla gelir.
 const SPRITE_SIZE := {"hamsi": 0.55, "istavrit": 0.65, "ucan": 0.7, "yengec": 0.75,
-	"god": 2.5, "temple": 4.6, "pillar": 1.15, "tower": 3.0, "env_gate": 2.6,
+	"god": 2.5, "temple": 4.6, "pillar": 1.15, "fisher": 2.0, "env_gate": 2.6,
 	"env_rock": 0.8, "env_coral": 0.75, "env_seaweed": 0.8, "env_starfish": 0.35, "env_shell": 0.32,
-	"fx_bait_ball": 0.22, "fx_bait_pile": 0.9, "fx_lightning": 3.2, "fx_splash": 1.2}
+	"fx_bait_ball": 0.22, "fx_bait_pile": 0.9, "fx_lightning": 3.2, "fx_splash": 1.2, "fx_catch_net": 1.3,
+	"env_harbor_boat": 1.3, "env_harbor_pier_posts": 1.0, "env_harbor_buoy": 0.6, "env_harbor_crate": 0.7,
+	"env_rocky_lighthouse": 1.8, "env_rocky_rocks": 0.9, "env_rocky_mussels": 0.7, "env_rocky_urchin": 0.45,
+	"env_deep_anchor": 0.9, "env_deep_chest": 0.7, "env_deep_jellyfish": 0.7, "env_deep_kelp": 0.9}
 
 
 # MARK: Malzemeler ve şekiller (yol, halka, misina gibi oyun geometrisi için)
@@ -87,13 +90,13 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 # MARK: Stitch kartları
 
 ## Resmi tabanı y=0'da, kameraya dönük duran bir kart yapar. Kart "Sprite" adlı çocuktur.
-static func sprite(file: String, size: float, billboard := BaseMaterial3D.BILLBOARD_FIXED_Y) -> Node3D:
+static func sprite(file: String, size: float, billboard := BaseMaterial3D.BILLBOARD_FIXED_Y, by_height := false) -> Node3D:
 	var tex: Texture2D = load(MODEL_DIR + file + ".png")
 	var n := Node3D.new()
 	var s := Sprite3D.new()
 	s.name = "Sprite"
 	s.texture = tex
-	s.pixel_size = size / maxf(tex.get_width(), tex.get_height())
+	s.pixel_size = size / (float(tex.get_height()) if by_height else maxf(tex.get_width(), tex.get_height()))
 	s.position.y = tex.get_height() * s.pixel_size / 2.0
 	s.billboard = billboard
 	s.shaded = false
@@ -117,15 +120,19 @@ static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 	return root
 
 
-## Olta: "Fisher" (hedefe döner) ve misinanın çıktığı "RodTip" (resmin tepesi).
+## Oltacı: tulumlu balıkçı ("Fisher"), atarken "cast" resmine geçer. Misina "RodTip"ten çıkar.
+## Resimler sağa bakar; oyun hedefe göre aynalar.
 static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	var model := _sized("tower_" + kind, "tower")
+	var model := sprite("fisher_%s_idle" % kind, SPRITE_SIZE["fisher"], BaseMaterial3D.BILLBOARD_FIXED_Y, true)
 	model.name = "Fisher"
+	model.set_meta("idle", load(MODEL_DIR + "fisher_%s_idle.png" % kind))
+	model.set_meta("cast", load(MODEL_DIR + "fisher_%s_cast.png" % kind))
 	root.add_child(model)
+	var ss: Vector2 = model.get_meta("sprite_size")
 	var tip := Marker3D.new()
 	tip.name = "RodTip"
-	tip.position = Vector3(0, model.get_meta("sprite_size").y * 0.97, 0)
+	tip.position = Vector3(ss.x * 0.4, ss.y * 0.95, 0)
 	model.add_child(tip)
 	return root
 
@@ -156,26 +163,12 @@ static func make_gate() -> Node3D:
 	return _sized("env_gate")
 
 
-# MARK: Çevre süsleri (her türün birkaç Stitch çeşidi var)
+# MARK: Çevre süsleri (bölümün listesinden rastgele)
 
-static func make_rock(rng: RandomNumberGenerator) -> Node3D:
-	return _variant(rng, "env_rock", 3)
-
-
-static func make_coral(rng: RandomNumberGenerator) -> Node3D:
-	return _variant(rng, "env_coral", 3)
-
-
-static func make_seaweed(rng: RandomNumberGenerator) -> Node3D:
-	var n := _variant(rng, "env_seaweed", 2)
-	n.name = "Seaweed"
-	return n
-
-
-static func make_starfish(rng: RandomNumberGenerator) -> Node3D:
-	return _sized("env_starfish") if rng.randf() < 0.6 else _sized("env_shell")
-
-
-static func _variant(rng: RandomNumberGenerator, base: String, count: int) -> Node3D:
-	var n := sprite("%s_%d" % [base, rng.randi_range(1, count)], SPRITE_SIZE[base] * rng.randf_range(0.8, 1.2))
+static func make_decor(rng: RandomNumberGenerator, files: Array) -> Node3D:
+	var file: String = files[rng.randi() % files.size()]
+	var base := file.trim_suffix("_1").trim_suffix("_2").trim_suffix("_3")
+	var n := sprite(file, float(SPRITE_SIZE.get(base, 0.8)) * rng.randf_range(0.8, 1.2))
+	if file.contains("seaweed") or file.contains("kelp"):
+		n.name = "Seaweed"   # dalgalansın
 	return n

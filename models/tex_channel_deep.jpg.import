@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dc1c14cmlrcx8"
-path="res://.godot/imported/tower_jig.png-f4576ee9591422773491949e5f4c1254.ctex"
+uid="uid://bkq2r5p5sejii"
+path="res://.godot/imported/tex_channel_deep.jpg-3c34eb358626cb06b22def5f1914ad24.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/tower_jig.png"
-dest_files=["res://.godot/imported/tower_jig.png-f4576ee9591422773491949e5f4c1254.ctex"]
+source_file="res://models/tex_channel_deep.jpg"
+dest_files=["res://.godot/imported/tex_channel_deep.jpg-3c34eb358626cb06b22def5f1914ad24.ctex"]
 
 [params]
 

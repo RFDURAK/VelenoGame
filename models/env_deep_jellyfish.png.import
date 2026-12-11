@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7a2su0eu3v82"
-path="res://.godot/imported/tower_surf.png-60c8b2f08054757ad8ee994d4b3507f3.ctex"
+uid="uid://b6y1k1y88ge4l"
+path="res://.godot/imported/env_deep_jellyfish.png-9adefcc36cb96b5d22361e343a6cfbe2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/tower_surf.png"
-dest_files=["res://.godot/imported/tower_surf.png-60c8b2f08054757ad8ee994d4b3507f3.ctex"]
+source_file="res://models/env_deep_jellyfish.png"
+dest_files=["res://.godot/imported/env_deep_jellyfish.png-9adefcc36cb96b5d22361e343a6cfbe2.ctex"]
 
 [params]
 

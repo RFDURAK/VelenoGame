@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c5h8ocwbpmhvb"
-path="res://.godot/imported/tower_aji.png-9b06d91dfb1849f9d820b18cac7be704.ctex"
+uid="uid://bp1m13dnub8g1"
+path="res://.godot/imported/env_rocky_urchin.png-1322879b2588c369d163396cec624fe0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/tower_aji.png"
-dest_files=["res://.godot/imported/tower_aji.png-9b06d91dfb1849f9d820b18cac7be704.ctex"]
+source_file="res://models/env_rocky_urchin.png"
+dest_files=["res://.godot/imported/env_rocky_urchin.png-1322879b2588c369d163396cec624fe0.ctex"]
 
 [params]
 

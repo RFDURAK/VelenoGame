@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://52mteek7xkax"
-path="res://.godot/imported/tower_spin.png-135a63e31865eedf07d244db9d7665e2.ctex"
+uid="uid://b10ars6osbiov"
+path="res://.godot/imported/fisher_net_idle.png-80977a8650de49701a38d54cfc77307f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/tower_spin.png"
-dest_files=["res://.godot/imported/tower_spin.png-135a63e31865eedf07d244db9d7665e2.ctex"]
+source_file="res://models/fisher_net_idle.png"
+dest_files=["res://.godot/imported/fisher_net_idle.png-80977a8650de49701a38d54cfc77307f.ctex"]
 
 [params]
 

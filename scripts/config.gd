@@ -19,13 +19,14 @@ const BAIT_PILE_RADIUS := 48.0
 
 ## Oltalar. Her atış bir "yakalama denemesi"dir; canlıların canı yoktur.
 ## air: havadaki (zıplayan) canlıyı tutabilir mi; slow: yemin düştüğü yeri yavaşlatır mı
-const TOWER_ORDER := ["lrf", "surf", "spin", "jig", "aji"]
+const TOWER_ORDER := ["lrf", "surf", "spin", "jig", "aji", "net"]
 const TOWERS := {
 	"lrf":  {"title": "LRF",  "bait": "küçük silikon", "cost": 70,  "range": 105.0, "cooldown": 0.7,  "bait_speed": 420.0, "air": false, "slow": false, "color": Color(0.95, 0.55, 0.20)},
 	"surf": {"title": "Surf", "bait": "kum kurdu",     "cost": 110, "range": 185.0, "cooldown": 1.5,  "bait_speed": 320.0, "air": true,  "slow": false, "color": Color(0.85, 0.25, 0.30)},
 	"spin": {"title": "Spin", "bait": "döner kaşık",   "cost": 90,  "range": 125.0, "cooldown": 1.0,  "bait_speed": 420.0, "air": false, "slow": true,  "color": Color(0.90, 0.85, 0.30)},
 	"jig":  {"title": "Jig",  "bait": "metal jig",     "cost": 120, "range": 115.0, "cooldown": 1.2,  "bait_speed": 300.0, "air": false, "slow": false, "color": Color(0.60, 0.65, 0.75)},
 	"aji":  {"title": "Aji",  "bait": "mikro jig",     "cost": 100, "range": 120.0, "cooldown": 0.85, "bait_speed": 420.0, "air": true,  "slow": false, "color": Color(0.55, 0.35, 0.85)},
+	"net":  {"title": "Ağ",   "bait": "serpme ağ",     "cost": 130, "range": 95.0,  "cooldown": 2.2,  "bait_speed": 300.0, "air": false, "slow": false, "color": Color(0.10, 0.40, 0.40)},
 }
 
 ## Su canlıları. Canları yok: bir başarılı atışta yakalanırlar.
@@ -45,8 +46,24 @@ const CATCH := {
 	"spin": {"hamsi": 35, "istavrit": 50, "yengec": 0,  "ucan": 20},
 	"jig":  {"hamsi": 0,  "istavrit": 25, "yengec": 55, "ucan": 0},
 	"aji":  {"hamsi": 35, "istavrit": 45, "yengec": 0,  "ucan": 55},
+	"net":  {"hamsi": 55, "istavrit": 45, "yengec": 30, "ucan": 0},
 }
 const MAX_CHANCE := 95
+
+## Ağ: düştüğü yerin bu yarıçapındaki (piksel) bütün balıklara ayrı ayrı şans tanır
+const NET_RADIUS := 48.0
+
+## Bölümler (sezon 1). Hepsi aynı yolu kullanır; zemin, kanal, süsler ve balık hızı değişir.
+const LEVELS := [
+	{"title": "Karadeniz Kıyısı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0,
+	 "decor": ["env_rock_1", "env_rock_2", "env_rock_3", "env_coral_1", "env_coral_2", "env_coral_3", "env_seaweed_1", "env_seaweed_2", "env_starfish", "env_shell"]},
+	{"title": "Liman", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.1,
+	 "decor": ["env_harbor_boat", "env_harbor_buoy", "env_harbor_crate", "env_harbor_pier_posts", "env_rock_1", "env_seaweed_1", "env_shell"]},
+	{"title": "Kayalık Sahil", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.06, 0.2, 0.3), "speed": 1.2,
+	 "decor": ["env_rocky_lighthouse", "env_rocky_mussels", "env_rocky_rocks", "env_rocky_urchin", "env_rock_2", "env_seaweed_2"]},
+	{"title": "Derin Deniz", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.06, 0.16), "speed": 1.3,
+	 "decor": ["env_deep_anchor", "env_deep_chest", "env_deep_jellyfish", "env_deep_kelp", "env_coral_3"]},
+]
 
 ## Dalgalar: her dalga bir grup listesi (canlı, sayı, aralık sn, başlangıç gecikmesi sn)
 const WAVES := [

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cpp2wkoo5xu5"
-path="res://.godot/imported/tower_lrf.png-18b6c982329ad0fd36959339ba9f6f4b.ctex"
+uid="uid://slg0o7rvq6u3"
+path="res://.godot/imported/fisher_aji_idle.png-a25813588ca2606acaff6b77bc96ba9a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/tower_lrf.png"
-dest_files=["res://.godot/imported/tower_lrf.png-18b6c982329ad0fd36959339ba9f6f4b.ctex"]
+source_file="res://models/fisher_aji_idle.png"
+dest_files=["res://.godot/imported/fisher_aji_idle.png-a25813588ca2606acaff6b77bc96ba9a.ctex"]
 
 [params]
 

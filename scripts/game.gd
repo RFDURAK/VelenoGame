@@ -228,6 +228,10 @@ var bar_sat_mat: StandardMaterial3D
 var particle_mesh: QuadMesh
 var spark_mesh: QuadMesh
 var foams: Array = []
+var level_root: Node3D       # bölüme göre değişen zemin, kanal ve süsler
+var world_env: Environment
+var season_label: Label
+var level_title: Label
 
 # Arayüz
 var ui: CanvasLayer
@@ -366,7 +370,7 @@ func start_round(live_ids: Array) -> void:
 	audio.start_loops()
 	_refresh_panel()
 	_update_hud()
-	show_toast("Sütunlara olta kur, sonra dalgayı başlat!")
+	show_toast("Bölüm %d: %s" % [profile.level + 1, Cfg.LEVELS[profile.level]["title"]])
 	_god_say("Hayde uşaklar, geçide kimse girmeyecek!", "smile", true)
 
 
@@ -383,6 +387,7 @@ func _build_world() -> void:
 	env.adjustment_enabled = true
 	env.adjustment_saturation = 1.15
 	env.adjustment_contrast = 1.06
+	world_env = env
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -417,27 +422,7 @@ func _build_world() -> void:
 	camera.current = true
 	cam_offset = camera.position - target
 
-	# deniz tabanı
-	add_child(Models.part(_plane(Vector2(40, 50)), Models.textured("tex_seabed.jpg", Color.WHITE, 0.25), Vector3(0, -0.02, -2)))
-
-	# kum koridor
-	var sand := Models.textured("tex_seabed.jpg", Color(0.3, 0.55, 0.85), 0.6)   # derin su kanalı (Stitch tex_channel gelene kadar)
-	var sand_edge := Models.textured("tex_seabed.jpg", Color(0.18, 0.4, 0.7), 0.6)
-	for i in range(PATH_POINTS.size() - 1):
-		var a := to3d(PATH_POINTS[i])
-		var b := to3d(PATH_POINTS[i + 1])
-		var mid := (a + b) / 2.0
-		var length := a.distance_to(b)
-		var horizontal := absf(a.z - b.z) < 0.01
-		var size := Vector3(length, 0.06, 1.2) if horizontal else Vector3(1.2, 0.06, length)
-		add_child(Models.part(Models.box(size), sand, mid + Vector3(0, 0.03, 0)))
-		var edge_size := Vector3(length, 0.04, 1.45) if horizontal else Vector3(1.45, 0.04, length)
-		add_child(Models.part(Models.box(edge_size), sand_edge, mid + Vector3(0, 0.01, 0)))
-	for p in PATH_POINTS:
-		add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 16), sand, to3d(p, 0.03)))
-		add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 16), sand_edge, to3d(p, 0.01)))
-
-	_build_decor()
+	_build_level()
 
 	for i in SPOT_POSITIONS.size():
 		var sp: Vector2 = SPOT_POSITIONS[i]
@@ -659,20 +644,40 @@ func _build_decor() -> void:
 		_place_decor(rng, p, rng.randf())
 
 
-func _place_decor(rng: RandomNumberGenerator, p: Vector2, roll: float) -> void:
-	var node: Node3D
-	if roll < 0.4:
-		node = Models.make_rock(rng)
-	elif roll < 0.72:
-		node = Models.make_coral(rng)
-	elif roll < 0.92:
-		node = Models.make_seaweed(rng)
+func _place_decor(rng: RandomNumberGenerator, p: Vector2, _roll: float) -> void:
+	var node := Models.make_decor(rng, Cfg.LEVELS[profile.level]["decor"])
+	if node.name == "Seaweed":
 		seaweeds.append(node)
-	else:
-		node = Models.make_starfish(rng)
 	node.position = to3d(p)
-	node.rotation.y = rng.randf_range(0, TAU)
-	add_child(node)
+	level_root.add_child(node)
+
+
+## Bölüme göre zemin, su kanalı (balık yolu) ve süsleri yeniden kurar
+func _build_level() -> void:
+	if level_root:
+		level_root.queue_free()
+	seaweeds = []
+	level_root = Node3D.new()
+	add_child(level_root)
+	var lv: Dictionary = Cfg.LEVELS[profile.level]
+	world_env.background_color = lv["bg"]
+	level_root.add_child(Models.part(_plane(Vector2(40, 50)), Models.textured(lv["seabed"], Color.WHITE, 0.12), Vector3(0, -0.02, -2)))
+	var water := Models.textured(lv["channel"], Color.WHITE, 0.5)
+	var edge := Models.textured(lv["channel"], Color(0.55, 0.6, 0.75), 0.5)
+	for i in range(PATH_POINTS.size() - 1):
+		var a := to3d(PATH_POINTS[i])
+		var b := to3d(PATH_POINTS[i + 1])
+		var mid := (a + b) / 2.0
+		var length := a.distance_to(b)
+		var horizontal := absf(a.z - b.z) < 0.01
+		var size := Vector3(length, 0.06, 1.2) if horizontal else Vector3(1.2, 0.06, length)
+		level_root.add_child(Models.part(Models.box(size), water, mid + Vector3(0, 0.03, 0)))
+		var edge_size := Vector3(length, 0.04, 1.45) if horizontal else Vector3(1.45, 0.04, length)
+		level_root.add_child(Models.part(Models.box(edge_size), edge, mid + Vector3(0, 0.01, 0)))
+	for p in PATH_POINTS:
+		level_root.add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 16), water, to3d(p, 0.03)))
+		level_root.add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 16), edge, to3d(p, 0.01)))
+	_build_decor()
 
 
 # MARK: Yol
@@ -1066,8 +1071,8 @@ func _refresh_panel() -> void:
 		hint_label.text = "Bir olta seç"
 		for kind in Cfg.TOWER_ORDER:
 			var d: Dictionary = Cfg.TOWERS[kind]
-			var b := _make_button("%s\n%d" % [d["title"], d["cost"]], C_PAPER, Vector2(70, 68),
-				func(): _on_build(kind), null, 14)
+			var b := _make_button("%s\n%d" % [d["title"], d["cost"]], C_PAPER, Vector2(58, 68),
+				func(): _on_build(kind), null, 13)
 			var ic := UIIcon.new("lure", 22)
 			ic.tint = d["color"]
 			ic.position = Vector2(-6, -10)
@@ -1324,17 +1329,24 @@ func _build_menu_root() -> void:
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	logo.add_theme_stylebox_override("panel", UISkin.box(C_WOOD, 22, 3, 5))
 	menu_root.add_child(logo)
-	var season := _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
-	season.text = "SEZON 1 • KARADENİZ KIYISI"
-	season.add_theme_color_override("font_color", C_SUNNY)
-	season.position = Vector2(16, 6)
-	season.size = Vector2(240, 18)
-	logo.add_child(season)
-	var title := _make_label(24, HORIZONTAL_ALIGNMENT_LEFT)
-	title.text = "Deniz Tapınağı Yolu"
-	title.position = Vector2(16, 24)
-	title.size = Vector2(250, 32)
-	logo.add_child(title)
+	season_label = _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
+	season_label.add_theme_color_override("font_color", C_SUNNY)
+	season_label.position = Vector2(16, 6)
+	season_label.size = Vector2(240, 18)
+	logo.add_child(season_label)
+	level_title = _make_label(24, HORIZONTAL_ALIGNMENT_LEFT)
+	level_title.position = Vector2(16, 24)
+	level_title.size = Vector2(250, 32)
+	logo.add_child(level_title)
+	# şeride dokununca bölüm seçme ekranı açılır
+	var level_hit := Button.new()
+	level_hit.flat = true
+	level_hit.size = logo.size
+	level_hit.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus"]:
+		level_hit.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	level_hit.pressed.connect(show_levels)
+	logo.add_child(level_hit)
 	var best_box := Panel.new()
 	best_box.position = Vector2(270, 16)
 	best_box.size = Vector2(76, 34)
@@ -1435,7 +1447,9 @@ func _set_tab(id: String) -> void:
 
 func _refresh_menu() -> void:
 	diamond_label.text = str(profile.diamonds)
-	best_label.text = "%d/3" % profile.best_stars
+	best_label.text = "%d/3" % int(profile.level_stars[profile.level])
+	season_label.text = "SEZON 1 • BÖLÜM %d / %d  (değiştir)" % [profile.level + 1, Cfg.LEVELS.size()]
+	level_title.text = Cfg.LEVELS[profile.level]["title"]
 	gift_dot.visible = profile.daily_available()
 	(gift_btn.get_child(0) as Control).set("wobble", 1.0 if profile.daily_available() else 0.0)
 	var ic := sound_btn.get_child(0)
@@ -1688,7 +1702,7 @@ func show_bag() -> void:
 		for k in Cfg.CREATURES.keys():
 			if int(Cfg.CATCH[t].get(k, 0)) > 0:
 				fish.append(Cfg.CREATURES[k]["title"])
-		_bag_row(box, "res://models/tower_%s.png" % t, Color.WHITE, "%s  (%d altın)%s" % [td["title"], int(td["cost"]), ("  +%%%d" % int(bonus[t])) if int(bonus[t]) > 0 else ""],
+		_bag_row(box, "res://models/fisher_%s_idle.png" % t, Color.WHITE, "%s  (%d altın)%s" % [td["title"], int(td["cost"]), ("  +%%%d" % int(bonus[t])) if int(bonus[t]) > 0 else ""],
 			"Yem: %s. Menzil %d, atış %.1f sn. Tutar: %s" % [td["bait"], int(td["range"]), float(td["cooldown"]), ", ".join(fish)])
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
@@ -1706,6 +1720,25 @@ func show_bag() -> void:
 			_bag_row(box, "worm", Color.WHITE, "%s  x%d" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id)], Cfg.LIVE_BAITS[id]["desc"])
 	if not any:
 		_text(box, "Canlı yemin yok.", 13, Color(0.45, 0.5, 0.6))
+
+
+## Bölüm seçme: açılan bölümler yıldızlarıyla, kapalılar kilitli
+func show_levels() -> void:
+	var box := _open_screen("Bölümler", 520, C_DEEP)
+	for i in Cfg.LEVELS.size():
+		var lv: Dictionary = Cfg.LEVELS[i]
+		var open := i < profile.level_stars.size()
+		var cur := i == profile.level
+		var desc := ("%d / 3 yıldız" % int(profile.level_stars[i])) if open else "Önceki bölümü kazanınca açılır"
+		_row(box, "%d. %s" % [i + 1, lv["title"]], desc, "Seçili" if cur else ("Seç" if open else "Kilitli"), open and not cur,
+			C_PLAY if cur else C_GOLD, func(): _select_level(i), "star" if open else "lock", Color.WHITE, "check" if cur else "play")
+
+
+func _select_level(i: int) -> void:
+	profile.level = i
+	profile.save()
+	_build_level()
+	show_menu()
 
 
 ## Keşfedilen balıklar: yakalananlar resmiyle, yakalanmayanlar kara gölge ve "???"
@@ -1902,9 +1935,6 @@ func build(kind: String, spot: int) -> void:
 	actors.add_child(t.node)
 	t.fisher = t.node.get_node("Fisher") as Node3D
 	t.tip = t.fisher.find_child("RodTip", true, false) as Node3D
-	if t.fisher.has_meta("sprite_size"):   # Stitch resmi: sütun resmin içinde
-		t.node.position.y = 0.0
-		(spot_pillars[spot] as Node3D).visible = false
 	t.seed = randf_range(0.0, 10.0)
 	towers.append(t)
 	spot_towers[spot] = t
@@ -1922,7 +1952,6 @@ func _sell(t: Tower) -> void:
 	gold += int(float(t.data["cost"]) * Cfg.SELL_REFUND_RATE)
 	spot_towers[t.spot] = null
 	(spot_nodes[t.spot] as Node3D).visible = true
-	(spot_pillars[t.spot] as Node3D).visible = true
 	towers.erase(t)
 	var remaining: Array = []
 	for b in baits:
@@ -2102,7 +2131,7 @@ func _update_creatures(dt: float) -> void:
 
 		if c.slow_timer > 0.0:
 			c.slow_timer -= dt
-		var speed: float = c.data["speed"]
+		var speed: float = float(c.data["speed"]) * float(Cfg.LEVELS[profile.level]["speed"])
 		if c.slow_timer > 0.0:
 			speed *= 0.55
 		if c.airborne:
@@ -2186,7 +2215,10 @@ func _update_towers(dt: float) -> void:
 				best = c
 		if best == null:
 			continue
-		t.fisher.rotation.y = _yaw(best.pos - t.pos)
+		# resim sağa bakar: hedef soldaysa aynala, misina ucunu da o yana al
+		var face_right: bool = best.pos.x >= t.pos.x
+		(t.fisher.get_node("Sprite") as Sprite3D).flip_h = not face_right
+		t.tip.position.x = absf(t.tip.position.x) * (1.0 if face_right else -1.0)
 		t.cooldown = float(t.data["cooldown"])
 		t.cast_t = 0.35
 		var tip: Vector3 = t.tip_position()
@@ -2225,6 +2257,18 @@ func _resolve(b: Bait) -> void:
 			if not c.dying and c.pos.distance_to(b.pos) < 45.0:
 				c.slow_timer = 1.5
 		_ring(b.pos, 45.0, Color(1, 1, 0.3, 0.7), 0.45)
+
+	if b.tower.kind == "net":   # ağ: düştüğü yerdeki her balığa ayrı şans
+		_fade_sprite("fx_catch_net", to3d(b.pos, WATER_Y - 0.4), 0.7)
+		var got := false
+		for c in creatures.duplicate():
+			if not c.dying and not c.airborne and c.pos.distance_to(b.pos) <= Cfg.NET_RADIUS:
+				if randf() < Cfg.catch_chance("net", c.kind, int(bonus.get("net", 0))):
+					_caught(c, b.tower)
+					got = true
+		if not got:
+			_float_text("kaçtı", b.pos, Color(1, 1, 1, 0.8), 0.7)
+		return
 
 	var target := b.target
 	if target == null or target.dying:
@@ -2348,10 +2392,14 @@ func _sync_visuals(dt: float) -> void:
 		if t.cast_t > 0.0:
 			var k: float = 1.0 - t.cast_t / 0.35
 			lean = 0.35 * sin(k * PI * 2.0) if k < 0.5 else -0.25 * sin((k - 0.5) * PI * 2.0)
-		var is_sprite: bool = t.fisher.has_meta("sprite_size")   # Stitch resmi sütunuyla tek parça: eğilmez, zıplamaz
-		t.fisher.rotation.x = 0.0 if is_sprite else lean
+		# atış pozu (Stitch "cast" resmi), boyu bekleme resmiyle aynı kalsın
+		var spr := t.fisher.get_node("Sprite") as Sprite3D
+		var pose: Texture2D = t.fisher.get_meta("cast" if t.cast_t > 0.0 else "idle")
+		if spr.texture != pose:
+			spr.texture = pose
+			spr.pixel_size = t.fisher.get_meta("sprite_size").y / pose.get_height()
 		var cheer_h := 0.0
-		if t.cheer_t > 0.0 and not is_sprite:
+		if t.cheer_t > 0.0:
 			cheer_h = absf(sin((0.6 - t.cheer_t) / 0.6 * PI * 2.0)) * 0.35
 		t.fisher.position.y = cheer_h
 		var breathe := 1.0 + 0.025 * sin(clock * 3.0 + t.seed)
@@ -2649,6 +2697,9 @@ func end_game(won: bool) -> void:
 		stars = 3 if lives >= 18 else (2 if lives >= 10 else 1)
 		earned = int(Cfg.STAR_DIAMONDS[stars])
 		profile.best_stars = maxi(profile.best_stars, stars)
+		profile.level_stars[profile.level] = maxi(int(profile.level_stars[profile.level]), stars)
+		if profile.level + 1 < Cfg.LEVELS.size() and profile.level_stars.size() == profile.level + 1:
+			profile.level_stars.append(0)   # sonraki bölüm açıldı
 	profile.diamonds += earned
 	profile.save()
 	audio.play("win" if won else "lose")
@@ -2683,7 +2734,7 @@ func end_game(won: bool) -> void:
 			tw.tween_callback(func(): audio.play("coin", -4.0, 1.0 + i * 0.15))
 			tw.tween_property(st, "scale", Vector2(1.3, 1.3), 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(st, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_text(box, "Karadeniz Kıyısı • %d dalga" % Cfg.WAVES.size(), 13, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "%s • %d dalga" % [Cfg.LEVELS[profile.level]["title"], Cfg.WAVES.size()], 13, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_text(box, "Kazanılan Ödüller", 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var reward := HBoxContainer.new()
 	reward.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2712,8 +2763,16 @@ func end_game(won: bool) -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 12)
 	box.add_child(actions)
-	_make_button("TEKRAR", C_CORAL, Vector2(159, 62), show_prep, actions, 20)
-	_make_button("MENÜ", C_GOLD, Vector2(159, 62), show_menu, actions, 20, "home")
+	var has_next := won and profile.level + 1 < Cfg.LEVELS.size()
+	var bw := 102.0 if has_next else 159.0
+	_make_button("TEKRAR", C_CORAL, Vector2(bw, 62), show_prep, actions, 17 if has_next else 20)
+	_make_button("MENÜ", C_GOLD, Vector2(bw, 62), show_menu, actions, 17 if has_next else 20, "" if has_next else "home")
+	if has_next:   # bölüm geçişi: sonraki bölümün dünyasını kur, hazırlık ekranına geç
+		_make_button("SONRAKİ", C_PLAY, Vector2(bw, 62), func():
+			profile.level += 1
+			profile.save()
+			_build_level()
+			show_prep(), actions, 17)
 
 	if is_demo:
 		print("DEMO_RESULT %s lives=%d gold=%d wave=%d towers=%d caught=%d" % ["won" if won else "lost", lives, gold, next_wave, towers.size(), caught_count])
