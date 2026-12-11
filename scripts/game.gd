@@ -15,7 +15,20 @@ const VignetteShader = preload("res://shaders/vignette.gdshader")
 const WhirlShader = preload("res://shaders/whirlpool.gdshader")
 const UIIcon = preload("res://scripts/ui_icon.gd")
 const UISkin = preload("res://scripts/ui_skin.gd")
-const INK := Color(0.07, 0.09, 0.2)      # kalın çizgi / yazı kenarı rengi
+const INK := Color("0A1931")             # kalın çizgi / yazı kenarı rengi (Stitch: ocean-abyss)
+# Stitch tasarım sistemi renkleri
+const C_TURQ := Color("00B4D8")
+const C_DEEP := Color("023E8A")
+const C_SUNNY := Color("FFD166")
+const C_GOLD := Color("FFB703")
+const C_CORAL := Color("FF6B35")
+const C_GEM := Color("9D4EDD")
+const C_WOOD := Color("7F4F24")
+const C_WOOD_L := Color("D4A373")
+const C_FOAM := Color("90E0EF")
+const C_PLAY := Color("10B981")
+const C_PAPER := Color("F6FAFB")
+const C_MUTED := Color("3E494B")
 const EMOTES := [["smile", "Aferin uşağum!"], ["laugh", "Hahaha!"], ["angry", "Ula!"], ["wow", "Hayda!"]]
 const CATCH_LINES := ["Yakaladım!", "Hop!", "Süper!", "Oh be!", "Bir tane daha!"]
 
@@ -252,6 +265,9 @@ var diamond_label: Label
 var best_label: Label
 var info_label: Label
 var wave_fill: Panel
+var hp_fill: Panel
+const WAVE_BAR_W := 78.0
+const HP_BAR_W := 106.0
 var toast_panel: PanelContainer
 var emote_tray: Control
 var bubbles: Array = []
@@ -770,6 +786,8 @@ func _pill(parent: Control, icon_kind: String, pos: Vector2, width: float, color
 	var l := _make_label(19, HORIZONTAL_ALIGNMENT_CENTER)
 	l.position = Vector2(22, 0)
 	l.size = Vector2(width - 40, 32)
+	if color.get_luminance() > 0.6:
+		_ink_text(l)
 	pill.add_child(l)
 	pill.set_meta("icon", icon)
 	l.set_meta("pill", pill)
@@ -784,47 +802,85 @@ func _build_hud() -> void:
 	ui_root.add_child(hud_root)
 
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.08, 0.18, 0.35)
-	shade.size = Vector2(390, 76)
+	shade.color = Color(INK, 0.45)
+	shade.size = Vector2(390, 62)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(shade)
 
-	lives_label = _pill(hud_root, "heart", Vector2(8, 4), 104)
-	gold_label = _pill(hud_root, "coin", Vector2(278, 4), 104)
-
-	# dalga göstergesi
+	# dalga göstergesi (Stitch: koyu mavi hap, sarı dalga ikonu)
 	var wave_box := Panel.new()
-	wave_box.position = Vector2(124, 8)
-	wave_box.size = Vector2(142, 40)
+	wave_box.position = Vector2(6, 8)
+	wave_box.size = Vector2(118, 42)
 	wave_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wave_box.add_theme_stylebox_override("panel", UISkin.box(Color(0.25, 0.5, 0.95), 14, 3, 5))
+	wave_box.add_theme_stylebox_override("panel", UISkin.box(C_DEEP, 20, 3, 4))
 	hud_root.add_child(wave_box)
-	wave_label = _make_label(16, HORIZONTAL_ALIGNMENT_CENTER)
-	wave_label.position = Vector2(0, -1)
-	wave_label.size = Vector2(142, 26)
+	var wave_ic := UIIcon.new("wave", 26)
+	wave_ic.position = Vector2(6, 3)
+	wave_box.add_child(wave_ic)
+	wave_label = _make_label(15, HORIZONTAL_ALIGNMENT_CENTER)
+	wave_label.position = Vector2(28, 0)
+	wave_label.size = Vector2(88, 26)
 	wave_box.add_child(wave_label)
 	var bar_bg := Panel.new()
-	bar_bg.position = Vector2(12, 25)
-	bar_bg.size = Vector2(118, 8)
+	bar_bg.position = Vector2(34, 26)
+	bar_bg.size = Vector2(WAVE_BAR_W, 6)
 	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar_bg.add_theme_stylebox_override("panel", _box_style(Color(0.08, 0.15, 0.35), 4, 0, 0))
+	bar_bg.add_theme_stylebox_override("panel", _box_style(INK, 3, 0, 0))
 	wave_box.add_child(bar_bg)
 	wave_fill = Panel.new()
-	wave_fill.position = Vector2(12, 25)
-	wave_fill.size = Vector2(0, 8)
+	wave_fill.position = bar_bg.position
+	wave_fill.size = Vector2(0, 6)
 	wave_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wave_fill.add_theme_stylebox_override("panel", _box_style(Color(1.0, 0.85, 0.3), 4, 0, 0))
+	wave_fill.add_theme_stylebox_override("panel", _box_style(C_SUNNY, 3, 0, 0))
 	wave_box.add_child(wave_fill)
 
+	# tapınak canı çubuğu (Stitch: beyaz kart, mercan ikon, yeşil dolgu)
+	var hp_box := Panel.new()
+	hp_box.position = Vector2(130, 8)
+	hp_box.size = Vector2(150, 42)
+	hp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_box.add_theme_stylebox_override("panel", UISkin.box(C_PAPER, 20, 3, 4))
+	hud_root.add_child(hp_box)
+	var hp_ic := UIIcon.new("heart", 26)
+	hp_ic.position = Vector2(6, 4)
+	hp_box.add_child(hp_ic)
+	var hp_title := _make_label(10, HORIZONTAL_ALIGNMENT_LEFT)
+	hp_title.text = "Tapınak Canı"
+	hp_title.position = Vector2(36, 2)
+	hp_title.size = Vector2(70, 16)
+	_ink_text(hp_title)
+	hp_box.add_child(hp_title)
+	lives_label = _make_label(11, HORIZONTAL_ALIGNMENT_RIGHT)
+	lives_label.position = Vector2(96, 2)
+	lives_label.size = Vector2(46, 16)
+	_ink_text(lives_label)
+	lives_label.set_meta("pill", hp_box)
+	hp_box.add_child(lives_label)
+	var hp_bg := Panel.new()
+	hp_bg.position = Vector2(36, 19)
+	hp_bg.size = Vector2(HP_BAR_W, 10)
+	hp_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hp_bg_sb := _box_style(Color("D6DBDC"), 5, 1, 1)
+	hp_bg.add_theme_stylebox_override("panel", hp_bg_sb)
+	hp_box.add_child(hp_bg)
+	hp_fill = Panel.new()
+	hp_fill.position = hp_bg.position + Vector2(1, 1)
+	hp_fill.size = Vector2(HP_BAR_W - 2, 8)
+	hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hp_fill.add_theme_stylebox_override("panel", _box_style(C_PLAY, 4, 0, 0))
+	hp_box.add_child(hp_fill)
+
+	gold_label = _pill(hud_root, "coin", Vector2(288, 8), 96, C_PAPER)
+
 	info_label = _make_label(13, HORIZONTAL_ALIGNMENT_CENTER)
-	info_label.position = Vector2(0, 50)
+	info_label.position = Vector2(0, 56)
 	info_label.size = Vector2(390, 22)
 	hud_root.add_child(info_label)
 
 	# duyuru şeridi
 	toast_panel = PanelContainer.new()
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var tsb := UISkin.box(Color(1.0, 0.75, 0.25), 18, 3, 6).duplicate() as StyleBoxTexture
+	var tsb := UISkin.box(C_SUNNY, 18, 3, 6).duplicate() as StyleBoxTexture
 	tsb.content_margin_left = 18
 	tsb.content_margin_right = 18
 	tsb.content_margin_top = 4
@@ -840,7 +896,7 @@ func _build_hud() -> void:
 	panel.position = Vector2(0, PANEL_TOP)
 	panel.size = Vector2(390, 844 - PANEL_TOP + 20)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	var psb := _box_style(Color(0.16, 0.3, 0.6, 0.97), 22, 3, 0)
+	var psb := _box_style(C_WOOD, 22, 3, 0)
 	psb.border_color = INK
 	panel.add_theme_stylebox_override("panel", psb)
 	hud_root.add_child(panel)
@@ -947,6 +1003,14 @@ func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
 	return label
 
 
+## Açık zemin üstünde koyu, kenarsız yazı (Stitch: koyu metin açık kart)
+func _ink_text(l: Label) -> void:
+	l.add_theme_color_override("font_color", INK)
+	l.add_theme_constant_override("outline_size", 0)
+	l.add_theme_constant_override("shadow_outline_size", 0)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+
+
 ## Kalın kenarlı, parlak, basınca içe gömülen düğme. İçinde ikon + yazı olabilir.
 func _style_button(b: Button, color: Color) -> void:
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -1013,42 +1077,43 @@ func _refresh_panel() -> void:
 
 	if armed != "":
 		hint_label.text = "Girdap için koridora dokun" if armed == "lightning" else "Yemi atmak için koridora dokun"
-		_make_button("İptal", Color(0.85, 0.35, 0.35), Vector2(160, 60), func():
+		_make_button("İptal", C_CORAL, Vector2(160, 60), func():
 			armed = ""
 			_refresh_panel(), null, 18)
 	elif selected_spot >= 0:
 		hint_label.text = "Bir olta seç"
 		for kind in Cfg.TOWER_ORDER:
 			var d: Dictionary = Cfg.TOWERS[kind]
-			var b := _make_button("%s\n%d" % [d["title"], d["cost"]], (d["color"] as Color).lightened(0.1), Vector2(70, 68),
+			var b := _make_button("%s\n%d" % [d["title"], d["cost"]], C_PAPER, Vector2(70, 68),
 				func(): _on_build(kind), null, 14)
 			var ic := UIIcon.new("lure", 22)
-			ic.tint = (d["color"] as Color).lightened(0.3)
+			ic.tint = d["color"]
 			ic.position = Vector2(-6, -10)
 			b.add_child(ic)
+			_ink_text(b.get_meta("label") as Label)
 			tower_btns.append([b, kind])
 	elif selected_tower != null:
 		var d: Dictionary = selected_tower.data
 		hint_label.text = _chance_text(selected_tower.kind)
 		var refund := int(float(d["cost"]) * Cfg.SELL_REFUND_RATE)
-		_make_button("Topla +%d" % refund, Color(0.95, 0.55, 0.25), Vector2(170, 60), func():
+		_make_button("Topla +%d" % refund, C_GOLD, Vector2(170, 60), func():
 			_sell(selected_tower)
 			_clear_selection()
 			_refresh_panel(), null, 17, "coin")
-		_make_button("Kapat", Color(0.55, 0.6, 0.72), Vector2(120, 60), func():
+		_make_button("Kapat", C_FOAM, Vector2(120, 60), func():
 			_clear_selection()
 			_refresh_panel(), null, 17)
 	else:
 		hint_label.text = "Boş bir sütuna dokunup olta kur"
-		lightning_btn = _make_button("Girdap", Color(0.2, 0.7, 0.85), Vector2(120, 66), func():
+		lightning_btn = _make_button("Girdap", C_TURQ, Vector2(120, 66), func():
 			_clear_selection()
 			armed = "lightning"
 			_refresh_panel(), null, 15, "whirl")
-		bait_btn = _make_button("Yem", Color(1.0, 0.5, 0.45), Vector2(120, 66), func():
+		bait_btn = _make_button("Yem", C_CORAL, Vector2(120, 66), func():
 			_clear_selection()
 			armed = "bait"
 			_refresh_panel(), null, 15, "bait")
-		wave_btn = _make_button("Dalga", Color(0.3, 0.78, 0.45), Vector2(120, 66), func():
+		wave_btn = _make_button("Dalga", C_PLAY, Vector2(120, 66), func():
 			start_next_wave()
 			_refresh_panel(), null, 15, "wave")
 	for b in button_row.get_children():
@@ -1089,13 +1154,16 @@ func _update_buttons() -> void:
 
 
 func _update_hud() -> void:
-	if lives_label.text != str(lives) and lives_label.text != "":
+	var lives_text := "%d/%d" % [lives, Cfg.STARTING_LIVES]
+	if lives_label.text != lives_text and lives_label.text != "":
 		_bounce(lives_label.get_meta("pill") as Control)
-	lives_label.text = str(lives)
+	lives_label.text = lives_text
+	hp_fill.size.x = (HP_BAR_W - 2.0) * clampf(float(lives) / float(Cfg.STARTING_LIVES), 0.0, 1.0)
+	hp_fill.visible = lives > 0
 	gold_label.text = str(gold)
 	var shown := next_wave if wave_in_progress else mini(next_wave + 1, Cfg.WAVES.size())
 	wave_label.text = "Dalga %d/%d" % [shown, Cfg.WAVES.size()]
-	wave_fill.size.x = 118.0 * float(next_wave) / float(Cfg.WAVES.size())
+	wave_fill.size.x = WAVE_BAR_W * float(next_wave) / float(Cfg.WAVES.size())
 	var extra := ""
 	if selected_live.size() > 0:
 		var names: Array = []
@@ -1243,66 +1311,74 @@ func _build_menu_root() -> void:
 	menu_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(menu_root)
 
-	# üst çubuk: oyuncu rozeti + elmas
+	# üst kaynak çubuğu (Stitch: koyu mavi şerit, ahşap marka hapı, beyaz elmas hapı)
+	var header := Panel.new()
+	header.position = Vector2(-4, -4)
+	header.size = Vector2(398, 66)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_stylebox_override("panel", _box_style(C_DEEP, 0, 3, 3))
+	menu_root.add_child(header)
 	var badge := Panel.new()
-	badge.position = Vector2(8, 10)
-	badge.size = Vector2(170, 48)
+	badge.position = Vector2(10, 12)
+	badge.size = Vector2(140, 40)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel", _box_style(Color(0.1, 0.16, 0.32, 0.92), 16, 3, 4))
+	badge.add_theme_stylebox_override("panel", UISkin.box(C_WOOD, 20, 3, 4))
 	menu_root.add_child(badge)
-	var star := UIIcon.new("star", 40)
-	star.position = Vector2(4, 3)
-	badge.add_child(star)
-	var name_l := _make_label(16, HORIZONTAL_ALIGNMENT_LEFT)
-	name_l.text = "Kaptan"
-	name_l.position = Vector2(48, 2)
-	name_l.size = Vector2(120, 24)
+	var brand_ic := UIIcon.new("wave", 28)
+	brand_ic.position = Vector2(8, 3)
+	badge.add_child(brand_ic)
+	var name_l := _make_label(20, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.text = "VELENO"
+	name_l.position = Vector2(42, 0)
+	name_l.size = Vector2(94, 32)
 	badge.add_child(name_l)
-	best_label = _make_label(12, HORIZONTAL_ALIGNMENT_LEFT)
-	best_label.position = Vector2(48, 23)
-	best_label.size = Vector2(120, 20)
-	best_label.add_theme_color_override("font_color", COLOR_GOLD)
-	badge.add_child(best_label)
 
-	diamond_label = _pill(menu_root, "diamond", Vector2(250, 12), 132)
+	diamond_label = _pill(menu_root, "diamond", Vector2(252, 12), 130, C_PAPER)
 
-	# logo
-	logo = Control.new()
-	logo.position = Vector2(0, 70)
-	logo.size = Vector2(390, 120)
+	# sezon şeridi (Stitch: ahşap pano + sarı rozet); logo değişkeni açılış animasyonu için korunur
+	logo = Panel.new()
+	logo.position = Vector2(16, 76)
+	logo.size = Vector2(358, 68)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo.add_theme_stylebox_override("panel", UISkin.box(C_WOOD, 22, 3, 5))
 	menu_root.add_child(logo)
-	var title := _make_label(58, HORIZONTAL_ALIGNMENT_CENTER)
-	title.text = "VELENO"
-	title.size = Vector2(390, 74)
-	title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.25))
-	title.add_theme_constant_override("outline_size", 22)
-	title.add_theme_constant_override("shadow_offset_y", 7)
+	var season := _make_label(11, HORIZONTAL_ALIGNMENT_LEFT)
+	season.text = "SEZON 1 • KARADENİZ KIYISI"
+	season.add_theme_color_override("font_color", C_SUNNY)
+	season.position = Vector2(16, 6)
+	season.size = Vector2(240, 18)
+	logo.add_child(season)
+	var title := _make_label(24, HORIZONTAL_ALIGNMENT_LEFT)
+	title.text = "Deniz Tapınağı Yolu"
+	title.position = Vector2(16, 24)
+	title.size = Vector2(250, 32)
 	logo.add_child(title)
-	var ribbon := PanelContainer.new()
-	var rsb := _box_style(Color(0.25, 0.55, 1.0), 12, 3, 5)
-	rsb.content_margin_left = 16
-	rsb.content_margin_right = 16
-	ribbon.add_theme_stylebox_override("panel", rsb)
-	ribbon.position = Vector2(105, 74)
-	ribbon.size = Vector2(180, 30)
-	ribbon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	logo.add_child(ribbon)
-	var sub := _make_label(16, HORIZONTAL_ALIGNMENT_CENTER)
-	sub.text = "Derinlerin Tanrısı"
-	ribbon.add_child(sub)
-	logo.pivot_offset = Vector2(195, 50)
+	var best_box := Panel.new()
+	best_box.position = Vector2(270, 16)
+	best_box.size = Vector2(76, 34)
+	best_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	best_box.add_theme_stylebox_override("panel", _box_style(C_SUNNY, 17, 3, 3))
+	logo.add_child(best_box)
+	var best_star := UIIcon.new("star", 26)
+	best_star.position = Vector2(4, 2)
+	best_box.add_child(best_star)
+	best_label = _make_label(15, HORIZONTAL_ALIGNMENT_CENTER)
+	best_label.position = Vector2(26, 0)
+	best_label.size = Vector2(48, 30)
+	_ink_text(best_label)
+	best_box.add_child(best_label)
+	logo.pivot_offset = logo.size / 2.0
 
 	# yan düğmeler: günlük ödül ve ses
-	gift_btn = _round_button("gift", Color(1.0, 0.8, 0.35), Vector2(16, 560), 72, func(): show_daily())
+	gift_btn = _round_button("gift", C_CORAL, Vector2(16, 562), 68, func(): show_daily())
 	menu_root.add_child(gift_btn)
 	var gl := _make_label(13, HORIZONTAL_ALIGNMENT_CENTER)
 	gl.text = "Günlük"
-	gl.position = Vector2(6, 634)
+	gl.position = Vector2(4, 632)
 	gl.size = Vector2(92, 20)
 	menu_root.add_child(gl)
 	gift_dot = Panel.new()
-	gift_dot.position = Vector2(66, 556)
+	gift_dot.position = Vector2(62, 558)
 	gift_dot.size = Vector2(24, 24)
 	gift_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gift_dot.add_theme_stylebox_override("panel", _box_style(Color(1, 0.25, 0.3), 12, 3, 3))
@@ -1312,35 +1388,36 @@ func _build_menu_root() -> void:
 	gift_dot.add_child(dl)
 	menu_root.add_child(gift_dot)
 
-	sound_btn = _round_button("sound", Color(0.55, 0.75, 1.0), Vector2(302, 560), 72, func():
+	sound_btn = _round_button("sound", C_FOAM, Vector2(306, 562), 68, func():
 		audio.set_muted(not audio.muted)
 		_refresh_menu())
 	menu_root.add_child(sound_btn)
 	var sl := _make_label(13, HORIZONTAL_ALIGNMENT_CENTER)
 	sl.text = "Ses"
-	sl.position = Vector2(292, 634)
+	sl.position = Vector2(294, 632)
 	sl.size = Vector2(92, 20)
 	menu_root.add_child(sl)
 
-	play_btn = _make_button("OYNA", Color(1.0, 0.72, 0.2), Vector2(190, 86), func(): show_prep(), menu_root, 34)
-	play_btn.position = Vector2(100, 568)
+	# büyük OYNA düğmesi (Stitch: tam genişlik, sarı-altın)
+	play_btn = _make_button("OYNA", C_GOLD, Vector2(358, 76), func(): show_prep(), menu_root, 36)
+	play_btn.position = Vector2(16, 662)
 
-	# alt sekme çubuğu
+	# alt menü (Stitch: koyu mavi çubuk, seçili sekme sarı)
 	tab_root = Control.new()
 	tab_root.size = Vector2(390, 844)
 	tab_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(tab_root)
 	var tabs := Panel.new()
-	tabs.position = Vector2(0, 754)
-	tabs.size = Vector2(390, 110)
-	tabs.add_theme_stylebox_override("panel", _box_style(Color(0.16, 0.3, 0.6, 0.97), 22, 3, 0))
+	tabs.position = Vector2(-4, 756)
+	tabs.size = Vector2(398, 100)
+	tabs.add_theme_stylebox_override("panel", _box_style(C_DEEP, 0, 3, 0))
 	tab_root.add_child(tabs)
-	var specs := [["shop", "Mağaza", "shop"], ["home", "Ana sayfa", "home"], ["bag", "Çanta", "bag"]]
+	var specs := [["shop", "Mağaza", "shop"], ["home", "Oyna", "home"], ["bag", "Oltalar", "lure"]]
 	for i in specs.size():
 		var spec: Array = specs[i]
 		var id: String = spec[0]
-		var b := _make_button(spec[1], Color(0.3, 0.5, 0.9), Vector2(118, 74), func(): _on_tab(id), tabs, 13, spec[2])
-		b.position = Vector2(8 + i * 125, 8)
+		var b := _make_button(spec[1], C_SUNNY, Vector2(118, 74), func(): _on_tab(id), tabs, 13, spec[2])
+		b.position = Vector2(12 + i * 125, 8)
 		var content := b.get_meta("content") as BoxContainer
 		content.vertical = true
 		tab_buttons[id] = b
@@ -1359,13 +1436,22 @@ func _on_tab(id: String) -> void:
 func _set_tab(id: String) -> void:
 	for k in tab_buttons.keys():
 		var b: Button = tab_buttons[k]
-		_style_button(b, Color(1.0, 0.75, 0.3) if k == id else Color(0.3, 0.5, 0.9))
-		b.position.y = 0.0 if k == id else 8.0
+		if k == id:
+			_style_button(b, C_SUNNY)
+			_ink_text(b.get_meta("label") as Label)
+		else:
+			# seçili olmayan sekme: kutusuz, beyaz ikon + yazı
+			for st in ["normal", "hover", "pressed", "disabled", "focus"]:
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			var l := b.get_meta("label") as Label
+			l.add_theme_color_override("font_color", Color.WHITE)
+			l.add_theme_constant_override("outline_size", 4)
+		b.position.y = 2.0 if k == id else 8.0
 
 
 func _refresh_menu() -> void:
 	diamond_label.text = str(profile.diamonds)
-	best_label.text = "En iyi: %d yıldız" % profile.best_stars
+	best_label.text = "%d/3" % profile.best_stars
 	gift_dot.visible = profile.daily_available()
 	(gift_btn.get_child(0) as Control).set("wobble", 1.0 if profile.daily_available() else 0.0)
 	var ic := sound_btn.get_child(0)
@@ -1380,7 +1466,7 @@ func _close_screen() -> void:
 
 
 ## Karartılmış arka plan + ortada renkli başlıklı kart; içerik kutusunu döndürür
-func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 0.55, 1.0), with_tabs := true) -> VBoxContainer:
+func _open_screen(title: String, card_height := 600.0, head_color := C_DEEP, with_tabs := true) -> VBoxContainer:
 	_close_screen()
 	screen = Control.new()
 	screen.size = Vector2(390, 844)
@@ -1392,7 +1478,7 @@ func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 
 	ui_root.move_child(fly_layer, -1)
 	ui_root.move_child(flash_rect, -1)
 	var dim := ColorRect.new()
-	dim.color = Color(0.02, 0.06, 0.15, 0.6)
+	dim.color = Color(INK, 0.6)
 	dim.size = Vector2(390, 844)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	screen.add_child(dim)
@@ -1403,7 +1489,7 @@ func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 
 	card_height = minf(card_height, avail_bottom - avail_top - 20.0)
 	card.position = Vector2(16, avail_top + (avail_bottom - avail_top - card_height) / 2.0 + 10.0)
 	card.size = Vector2(358, card_height)
-	var sb := _box_style(Color(0.88, 0.93, 1.0), 22, 4, 8)
+	var sb := _box_style(C_PAPER, 32, 3, 6)
 	sb.shadow_color = Color(0, 0, 0, 0.4)
 	sb.shadow_size = 8
 	sb.shadow_offset = Vector2(0, 6)
@@ -1415,17 +1501,20 @@ func _open_screen(title: String, card_height := 600.0, head_color := Color(0.3, 
 	var head := Panel.new()
 	head.position = Vector2(-6, -18)
 	head.size = Vector2(370, 54)
-	head.add_theme_stylebox_override("panel", UISkin.box(head_color, 18, 4, 7))
+	head.add_theme_stylebox_override("panel", UISkin.box(head_color, 24, 3, 6))
 	card.add_child(head)
 	var t := _make_label(26, HORIZONTAL_ALIGNMENT_CENTER)
 	t.text = title
+	t.add_theme_color_override("font_color", C_SUNNY)
+	if title.length() > 14:  # uzun başlık sağdaki kapatma düğmesinin altına girmesin
+		t.add_theme_font_size_override("font_size", 21)
 	t.position = Vector2(0, 2)
 	t.size = Vector2(370, 44)
 	head.add_child(t)
 	if title == "":
 		head.visible = false
 
-	var close := _round_button("", Color(1.0, 0.4, 0.4), Vector2(316, -26), 46, func():
+	var close := _round_button("", C_CORAL, Vector2(316, -26), 46, func():
 		if state == "over":
 			show_menu()
 		else:
@@ -1486,7 +1575,7 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 	h.add_theme_constant_override("separation", 6)
 	row.add_child(h)
 	var icon_box := PanelContainer.new()
-	icon_box.add_theme_stylebox_override("panel", _box_style(Color(0.8, 0.9, 1.0), 10, 2, 2))
+	icon_box.add_theme_stylebox_override("panel", _box_style(C_FOAM, 10, 2, 2))
 	h.add_child(icon_box)
 	var ic := UIIcon.new(icon_kind, 38)
 	ic.tint = tint
@@ -1497,7 +1586,7 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 	h.add_child(v)
 	var tl := _text(v, title, 16, INK)
 	tl.custom_minimum_size = Vector2(0, 0)
-	var dl := _text(v, desc, 12, Color(0.3, 0.36, 0.5))
+	var dl := _text(v, desc, 12, C_MUTED)
 	dl.custom_minimum_size = Vector2(0, 0)
 	var b := _make_button(button_text, color, Vector2(104, 46), on_press, h, 14, btn_icon if enabled or button_text.is_valid_int() else "")
 	if not enabled:
@@ -1521,8 +1610,8 @@ func show_menu() -> void:
 
 func show_daily() -> void:
 	_set_tab("home")
-	var box := _open_screen("Günlük ödül", 560, Color(1.0, 0.6, 0.25))
-	_text(box, "Her gün gir, ödüller büyüsün! 7. günden sonra başa döner.", 13, Color(0.3, 0.36, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+	var box := _open_screen("Günlük ödül", 560, C_CORAL)
+	_text(box, "Her gün gir, ödüller büyüsün! 7. günden sonra başa döner.", 13, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 6)
@@ -1536,7 +1625,7 @@ func show_daily() -> void:
 		var done := i < today_idx or (i == today_idx and not profile.daily_available())
 		var cell := Panel.new()
 		cell.custom_minimum_size = Vector2(78, 96)
-		var col := Color(1.0, 0.85, 0.4) if is_today and not done else (Color(0.6, 0.85, 0.6) if done else Color.WHITE)
+		var col := C_SUNNY if is_today and not done else (C_FOAM if done else Color.WHITE)
 		cell.add_theme_stylebox_override("panel", _box_style(col, 12, 3, 5))
 		grid.add_child(cell)
 		var d := _text(cell, "%d. gün" % (i + 1), 12, INK, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1563,7 +1652,7 @@ func show_daily() -> void:
 			today_cell = cell
 			ic.wobble = 1.0
 	if profile.daily_available():
-		_make_button("Ödülü al", Color(0.3, 0.78, 0.45), Vector2(330, 62), func():
+		_make_button("Ödülü al", C_PLAY, Vector2(330, 62), func():
 			var from := (today_cell.global_position + today_cell.size / 2.0) if today_cell else Vector2(195, 400)
 			var got := profile.claim_daily()
 			audio.play("coin")
@@ -1579,23 +1668,23 @@ func show_daily() -> void:
 
 func show_shop() -> void:
 	_set_tab("shop")
-	var box := _open_screen("Mağaza", 660, Color(0.3, 0.55, 1.0))
-	_text(box, "Sahte yemler: kalıcı, çantada kalır, her turda çalışır", 13, Color(0.3, 0.36, 0.5))
+	var box := _open_screen("Mağaza", 660, C_DEEP)
+	_text(box, "Sahte yemler: kalıcı, çantada kalır, her turda çalışır", 13, C_MUTED)
 	for id in Cfg.LURE_ORDER:
 		var l: Dictionary = Cfg.LURES[id]
 		var owned := profile.has_lure(id)
 		var tower_col: Color = Cfg.TOWERS[l["tower"]]["color"] if Cfg.TOWERS.has(l.get("tower", "")) else Color(0.95, 0.6, 0.2)
 		_row(box, l["title"], l["desc"], "Sende" if owned else str(int(l["price"])),
-			not owned and profile.diamonds >= int(l["price"]), Color(0.3, 0.78, 0.45), func():
+			not owned and profile.diamonds >= int(l["price"]), C_GOLD, func():
 				if profile.buy_lure(id):
 					audio.play("coin")
 				show_shop()
 				_refresh_menu(), "lure", tower_col)
-	_text(box, "Canlı yemler: tek tur, tur başında seçilir", 13, Color(0.3, 0.36, 0.5))
+	_text(box, "Canlı yemler: tek tur, tur başında seçilir", 13, C_MUTED)
 	for id in Cfg.LIVE_ORDER:
 		var lb: Dictionary = Cfg.LIVE_BAITS[id]
 		_row(box, "%s  x%d" % [lb["title"], profile.live_count(id)], lb["desc"], str(int(lb["price"])),
-			profile.diamonds >= int(lb["price"]), Color(0.3, 0.78, 0.45), func():
+			profile.diamonds >= int(lb["price"]), C_GOLD, func():
 				if profile.buy_live(id):
 					audio.play("coin")
 				show_shop()
@@ -1604,8 +1693,8 @@ func show_shop() -> void:
 
 func show_bag() -> void:
 	_set_tab("bag")
-	var box := _open_screen("Çanta", 600, Color(0.65, 0.42, 0.9))
-	_text(box, "Sahte yemler (her turda otomatik)", 14, Color(0.3, 0.36, 0.5))
+	var box := _open_screen("Oltalar", 600, C_WOOD)
+	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
 	for id in profile.lures:
@@ -1613,7 +1702,7 @@ func show_bag() -> void:
 			var l: Dictionary = Cfg.LURES[id]
 			var tower_col: Color = Cfg.TOWERS[l["tower"]]["color"] if Cfg.TOWERS.has(l.get("tower", "")) else Color(0.95, 0.6, 0.2)
 			_bag_row(box, "lure", tower_col, l["title"], l["desc"])
-	_text(box, "Canlı yemler", 14, Color(0.3, 0.36, 0.5))
+	_text(box, "Canlı yemler", 14, C_MUTED)
 	var any := false
 	for id in Cfg.LIVE_ORDER:
 		if profile.live_count(id) > 0:
@@ -1621,7 +1710,7 @@ func show_bag() -> void:
 			_bag_row(box, "worm", Color.WHITE, "%s  x%d" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id)], Cfg.LIVE_BAITS[id]["desc"])
 	if not any:
 		_text(box, "Canlı yemin yok.", 13, Color(0.45, 0.5, 0.6))
-	_text(box, "Olta bonusların (sahte yemlerden)", 14, Color(0.3, 0.36, 0.5))
+	_text(box, "Olta bonusların (sahte yemlerden)", 14, C_MUTED)
 	var b := profile.bonuses([])
 	var parts: Array = []
 	for t in Cfg.TOWER_ORDER:
@@ -1648,7 +1737,7 @@ func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: St
 	h.add_child(v)
 	var tl := _text(v, title, 15, INK)
 	tl.custom_minimum_size = Vector2(0, 0)
-	var dl := _text(v, desc, 12, Color(0.3, 0.36, 0.5))
+	var dl := _text(v, desc, 12, C_MUTED)
 	dl.custom_minimum_size = Vector2(0, 0)
 
 
@@ -1656,8 +1745,8 @@ var prep_choice := {}
 
 func show_prep() -> void:
 	_set_tab("home")
-	var box := _open_screen("Tur hazırlığı", 300.0 + 64.0 * Cfg.LIVE_ORDER.size(), Color(0.3, 0.78, 0.45))
-	_text(box, "Bu turda kullanmak istediğin canlı yemleri seç. Seçilen her yemden 1 adet harcanır.", 13, Color(0.3, 0.36, 0.5))
+	var box := _open_screen("Tur hazırlığı", 300.0 + 64.0 * Cfg.LIVE_ORDER.size(), C_PLAY)
+	_text(box, "Bu turda kullanmak istediğin canlı yemleri seç. Seçilen her yemden 1 adet harcanır.", 13, C_MUTED)
 	var any := false
 	for id in Cfg.LIVE_ORDER:
 		var count := profile.live_count(id)
@@ -1668,7 +1757,7 @@ func show_prep() -> void:
 		var lb: Dictionary = Cfg.LIVE_BAITS[id]
 		var on: bool = prep_choice.get(id, false)
 		_row(box, "%s  x%d" % [lb["title"], count], lb["desc"], "Seçildi" if on else "Kullan", true,
-			Color(0.3, 0.78, 0.45) if on else Color(0.55, 0.6, 0.72), func():
+			C_PLAY if on else C_FOAM, func():
 				prep_choice[id] = not prep_choice.get(id, false)
 				show_prep(), "worm", Color.WHITE, "check" if on else "")
 	if not any:
@@ -1683,7 +1772,7 @@ func show_prep() -> void:
 		if int(b[t]) > 0:
 			parts.append("%s +%%%d" % [Cfg.TOWERS[t]["title"], int(b[t])])
 	_text(box, "Bu tur bonusların: " + (", ".join(parts) if parts.size() > 0 else "yok"), 14, Color(0.95, 0.55, 0.1))
-	_make_button("BAŞLA", Color(1.0, 0.72, 0.2), Vector2(330, 70), func():
+	_make_button("BAŞLA", C_GOLD, Vector2(330, 70), func():
 		prep_choice = {}
 		audio.play("wave", -6.0)
 		start_round(chosen), box, 28)
@@ -1905,8 +1994,6 @@ func _process(delta: float) -> void:
 	god_say_cd = maxf(0.0, god_say_cd - dt)
 	_update_bubbles(dt)
 	if menu_root.visible and logo:
-		logo.rotation = sin(clock * 1.5) * 0.025
-		logo.scale = Vector2.ONE * (1.0 + 0.02 * sin(clock * 3.0))
 		if play_btn and not play_btn.is_pressed():
 			play_btn.pivot_offset = play_btn.size / 2.0
 			play_btn.scale = Vector2.ONE * (1.0 + 0.035 * sin(clock * 4.0))
@@ -2555,21 +2642,28 @@ func end_game(won: bool) -> void:
 	audio.play("win" if won else "lose")
 
 	_god_say("Helal olsun uşaklar!" if won else "Ula, bir dahakine!", "laugh" if won else "sad", true)
-	var box := _open_screen("Geçit korundu!" if won else "Geçit düştü", 470, Color(0.3, 0.78, 0.45) if won else Color(0.9, 0.4, 0.4))
+	# Stitch "Bölüm tamamlandı" ekranı: yıldızlar, koyu mavi başlık şeridi, ödül kutuları, TEKRAR / MENÜ
+	var box := _open_screen("BÖLÜM TAMAMLANDI!" if won else "GEÇİT DÜŞTÜ", 470, C_DEEP if won else C_CORAL)
 	var star_row := HBoxContainer.new()
 	star_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	star_row.add_theme_constant_override("separation", 6)
-	star_row.custom_minimum_size = Vector2(330, 90)
+	star_row.add_theme_constant_override("separation", 10)
+	star_row.custom_minimum_size = Vector2(330, 96)
 	box.add_child(star_row)
 	for i in 3:
-		var holder := Control.new()
-		holder.custom_minimum_size = Vector2(84, 84)
+		var big := i == 1
+		var s := 84.0 if big else 68.0
+		var holder := Panel.new()
+		holder.custom_minimum_size = Vector2(s, s)
+		holder.size_flags_vertical = Control.SIZE_SHRINK_BEGIN if big else Control.SIZE_SHRINK_END
+		holder.add_theme_stylebox_override("panel", UISkin.box((C_GOLD if big else C_SUNNY) if i < stars else Color("D6DBDC"), int(s / 2.0), 3, 4))
 		star_row.add_child(holder)
-		var empty := UIIcon.new("star_empty", 84)
+		var empty := UIIcon.new("star_empty", s * 0.8)
+		empty.position = Vector2(s * 0.1, s * 0.06)
 		holder.add_child(empty)
 		if i < stars:
-			var st := UIIcon.new("star", 84)
-			st.pivot_offset = Vector2(42, 42)
+			var st := UIIcon.new("star", s * 0.8)
+			st.position = empty.position
+			st.pivot_offset = Vector2(s * 0.4, s * 0.4)
 			st.scale = Vector2.ZERO
 			holder.add_child(st)
 			var tw := st.create_tween()
@@ -2577,17 +2671,37 @@ func end_game(won: bool) -> void:
 			tw.tween_callback(func(): audio.play("coin", -4.0, 1.0 + i * 0.15))
 			tw.tween_property(st, "scale", Vector2(1.3, 1.3), 0.15).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			tw.tween_property(st, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_text(box, "Kalan can: %d    Yakalanan: %d" % [lives, caught_count], 17, INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "Karadeniz Kıyısı • %d dalga" % Cfg.WAVES.size(), 13, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_text(box, "Kazanılan Ödüller", 20, INK, HORIZONTAL_ALIGNMENT_CENTER)
 	var reward := HBoxContainer.new()
 	reward.alignment = BoxContainer.ALIGNMENT_CENTER
+	reward.add_theme_constant_override("separation", 8)
 	box.add_child(reward)
-	reward.add_child(UIIcon.new("diamond", 40))
-	var rl := _make_label(26, HORIZONTAL_ALIGNMENT_CENTER)
-	rl.text = "+%d" % earned
-	rl.add_theme_color_override("font_color", COLOR_DIAMOND)
-	reward.add_child(rl)
-	_make_button("Tekrar oyna", Color(1.0, 0.72, 0.2), Vector2(330, 64), show_prep, box, 22)
-	_make_button("Menü", Color(0.3, 0.5, 0.9), Vector2(330, 54), show_menu, box, 18, "home")
+	for spec in [["diamond", "+%d" % earned, "Elmas"], ["fish", str(caught_count), "Yakalanan"], ["heart", str(lives), "Tapınak Canı"]]:
+		var tile := PanelContainer.new()
+		tile.custom_minimum_size = Vector2(102, 0)
+		var tsb := _box_style(Color("F0F8FA"), 18, 3, 3)
+		tsb.content_margin_top = 6
+		tsb.content_margin_bottom = 6
+		tile.add_theme_stylebox_override("panel", tsb)
+		reward.add_child(tile)
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 0)
+		tile.add_child(v)
+		var ic := UIIcon.new(spec[0], 38)
+		ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(ic)
+		var n := _text(v, spec[1], 18, INK, HORIZONTAL_ALIGNMENT_CENTER)
+		n.custom_minimum_size = Vector2(0, 0)
+		var cap := _text(v, spec[2], 11, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		cap.custom_minimum_size = Vector2(0, 0)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 12)
+	box.add_child(actions)
+	_make_button("TEKRAR", C_CORAL, Vector2(159, 62), show_prep, actions, 20)
+	_make_button("MENÜ", C_GOLD, Vector2(159, 62), show_menu, actions, 20, "home")
 
 	if is_demo:
 		print("DEMO_RESULT %s lives=%d gold=%d wave=%d towers=%d caught=%d" % ["won" if won else "lost", lives, gold, next_wave, towers.size(), caught_count])

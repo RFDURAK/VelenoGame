@@ -2,7 +2,7 @@ extends RefCounted
 ## Kodla üretilen arayüz dokuları: renk geçişli, parlak, kalın kenarlı düğme ve panel kutuları,
 ## yumuşak parlama ve yıldız parçacık dokuları. Resim dosyası gerektirmez.
 
-const INK := Color(0.07, 0.09, 0.2)
+const INK := Color("0A1931")
 
 static var _cache := {}
 

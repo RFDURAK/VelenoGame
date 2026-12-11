@@ -4,7 +4,7 @@ extends Control
 ## star, star_empty, wave, home, check, lock, smile, laugh, angry, wow, sad, emote, lure, worm
 
 var kind := "diamond"
-var outline := Color(0.08, 0.1, 0.2)
+var outline := Color("0A1931")
 var tint := Color.WHITE   # bazı ikonlarda ana renk
 var wobble := 0.0         # >0 ise hafifçe sallanır (dikkat çekmek için)
 var _t := 0.0
