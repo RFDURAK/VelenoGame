@@ -14,6 +14,7 @@ var best_stars := 0
 var caught: Dictionary = {}    # canlı id -> toplam yakalanan (keşfedilen balıklar)
 var level_stars: Array = [0]     # açılan her bölümün en iyi yıldızı (uzunluğu = açılan bölüm sayısı)
 var level := 0                  # seçili bölüm
+var tower_levels: Dictionary = {}   # olta türü -> seviye (1..MAX_LEVEL)
 
 
 func load_data() -> void:
@@ -39,6 +40,7 @@ func load_data() -> void:
 	for i in level_stars.size():
 		level_stars[i] = int(level_stars[i])
 	level = clampi(int(data.get("level", 0)), 0, level_stars.size() - 1)
+	tower_levels = data.get("tower_levels", {})
 	caught = data.get("caught", {})
 	for k in caught.keys():
 		caught[k] = int(caught[k])
@@ -50,7 +52,7 @@ func save() -> void:
 		return
 	f.store_string(JSON.stringify({
 		"diamonds": diamonds, "lures": lures, "live": live,
-		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars, "caught": caught, "level_stars": level_stars, "level": level,
+		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars, "caught": caught, "level_stars": level_stars, "level": level, "tower_levels": tower_levels,
 	}))
 
 
@@ -143,3 +145,21 @@ func bonuses(selected_live: Array) -> Dictionary:
 		for t in lb["towers"]:
 			b[t] += int(lb["bonus"])
 	return b
+
+
+func tower_level(kind: String) -> int:
+	return int(tower_levels.get(kind, 1))
+
+
+## Oltacıyı bir seviye yükseltir (elmas yeterse); başarılıysa true
+func upgrade_tower(kind: String) -> bool:
+	var lv := tower_level(kind)
+	if lv >= Cfg.MAX_LEVEL:
+		return false
+	var cost: int = Cfg.LEVEL_COST[lv - 1]
+	if diamonds < cost:
+		return false
+	diamonds -= cost
+	tower_levels[kind] = lv + 1
+	save()
+	return true

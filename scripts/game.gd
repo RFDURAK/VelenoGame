@@ -1113,7 +1113,7 @@ func _refresh_panel() -> void:
 func _chance_text(kind: String) -> String:
 	var parts: Array = []
 	for ck in ["hamsi", "istavrit", "yengec", "ucan"]:
-		var ch := Cfg.catch_chance(kind, ck, int(bonus.get(kind, 0)))
+		var ch := Cfg.catch_chance(kind, ck, int(bonus.get(kind, 0)), profile.tower_level(kind))
 		if ch > 0.0:
 			parts.append("%s %%%d" % [Cfg.CREATURES[ck]["title"], int(round(ch * 100.0))])
 	return "%s: %s" % [Cfg.TOWERS[kind]["title"], " · ".join(parts)]
@@ -1578,9 +1578,16 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 	var icon_box := PanelContainer.new()
 	icon_box.add_theme_stylebox_override("panel", _box_style(C_FOAM, 10, 2, 2))
 	h.add_child(icon_box)
-	var ic := UIIcon.new(icon_kind, 38)
-	ic.tint = tint
-	icon_box.add_child(ic)
+	if icon_kind.begins_with("res://"):   # Stitch resmi (oltacı)
+		var tr := TextureRect.new()
+		tr.texture = load(icon_kind)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(44, 64)
+		icon_box.add_child(tr)
+	else:
+		var ic := UIIcon.new(icon_kind, 38)
+		icon_box.add_child(ic)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", -2)
@@ -1702,8 +1709,18 @@ func show_bag() -> void:
 		for k in Cfg.CREATURES.keys():
 			if int(Cfg.CATCH[t].get(k, 0)) > 0:
 				fish.append(Cfg.CREATURES[k]["title"])
-		_bag_row(box, "res://models/fisher_%s_idle.png" % t, Color.WHITE, "%s  (%d altın)%s" % [td["title"], int(td["cost"]), ("  +%%%d" % int(bonus[t])) if int(bonus[t]) > 0 else ""],
-			"Yem: %s. Menzil %d, atış %.1f sn. Tutar: %s" % [td["bait"], int(td["range"]), float(td["cooldown"]), ", ".join(fish)])
+		var lv := profile.tower_level(t)
+		var maxed := lv >= Cfg.MAX_LEVEL
+		var cost: int = 0 if maxed else int(Cfg.LEVEL_COST[lv - 1])
+		var best := 0
+		for k in Cfg.CREATURES.keys():
+			best = maxi(best, roundi(Cfg.catch_chance(t, k, int(bonus[t]), lv) * 100.0))
+		_row(box, "%s  Sv.%d" % [td["title"], lv], "En iyi şans %%%d. Tutar: %s" % [best, ", ".join(fish)],
+			"MAKS" if maxed else str(cost), not maxed and profile.diamonds >= cost, C_PLAY, func():
+				if profile.upgrade_tower(t):
+					audio.play("coin", -4.0, 1.2)
+					_refresh_menu()
+					show_bag(), "res://models/fisher_%s_idle.png" % t)
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
@@ -2219,7 +2236,7 @@ func _update_towers(dt: float) -> void:
 		var face_right: bool = best.pos.x >= t.pos.x
 		(t.fisher.get_node("Sprite") as Sprite3D).flip_h = not face_right
 		t.tip.position.x = absf(t.tip.position.x) * (1.0 if face_right else -1.0)
-		t.cooldown = float(t.data["cooldown"])
+		t.cooldown = float(t.data["cooldown"]) * (1.0 - 0.03 * (profile.tower_level(t.kind) - 1))
 		t.cast_t = 0.35
 		var tip: Vector3 = t.tip_position()
 		var b := Bait.new(t, best, to2d(tip), tip.y)
@@ -2263,7 +2280,7 @@ func _resolve(b: Bait) -> void:
 		var got := false
 		for c in creatures.duplicate():
 			if not c.dying and not c.airborne and c.pos.distance_to(b.pos) <= Cfg.NET_RADIUS:
-				if randf() < Cfg.catch_chance("net", c.kind, int(bonus.get("net", 0))):
+				if randf() < Cfg.catch_chance("net", c.kind, int(bonus.get("net", 0)), profile.tower_level("net")):
 					_caught(c, b.tower)
 					got = true
 		if not got:
@@ -2276,7 +2293,7 @@ func _resolve(b: Bait) -> void:
 	if target.airborne and not td["air"]:
 		_float_text("kaçtı", target.pos, Color(1, 1, 1, 0.8))
 		return
-	var chance := Cfg.catch_chance(b.tower.kind, target.kind, int(bonus.get(b.tower.kind, 0)))
+	var chance := Cfg.catch_chance(b.tower.kind, target.kind, int(bonus.get(b.tower.kind, 0)), profile.tower_level(b.tower.kind))
 	if randf() < chance:
 		_caught(target, b.tower)
 	else:

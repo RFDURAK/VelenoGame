@@ -87,11 +87,18 @@ static func wave_bonus(wave_number: int) -> int:
 
 
 ## Bonuslar dahil yakalama ihtimali (0..1)
-static func catch_chance(tower_kind: String, creature_kind: String, bonus := 0) -> float:
+## Oltacı seviyeleri: yakalama şansı = CATCH tablosu x seviye çarpanı (+ yem bonusu).
+## Seviye 1'de şans düşüktür; elmasla yükseltildikçe artar, atış süresi de %3 kısalır.
+const MAX_LEVEL := 10
+const LEVEL_MULT := [0.40, 0.48, 0.56, 0.64, 0.72, 0.80, 0.88, 0.96, 1.04, 1.12]
+const LEVEL_COST := [60, 90, 140, 210, 310, 460, 680, 1000, 1450]   # seviye i -> i+1 (elmas)
+
+static func catch_chance(tower_kind: String, creature_kind: String, bonus := 0, level := 1) -> float:
 	var base: int = CATCH[tower_kind][creature_kind]
 	if base <= 0:
 		return 0.0
-	return clampf(float(base + bonus), 0.0, float(MAX_CHANCE)) / 100.0
+	var mult: float = LEVEL_MULT[clampi(level, 1, MAX_LEVEL) - 1]
+	return clampf(float(base) * mult + float(bonus), 0.0, float(MAX_CHANCE)) / 100.0
 
 
 # MARK: Kalıcı ekonomi (elmas, çanta, günlük ödül)
