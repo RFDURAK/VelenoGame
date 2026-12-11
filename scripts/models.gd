@@ -156,6 +156,8 @@ static func make_pillar(top_y: float) -> Node3D:
 ## Tanrı: "StaffTip" üç çatalın ucu (sağ üst; tanrı 180° dönük durur).
 static func make_god() -> Node3D:
 	var root := _sized("god")
+	root.set_meta("idle", load(MODEL_DIR + "god.png"))
+	root.set_meta("strike", load(MODEL_DIR + "god_strike.png"))
 	var ss: Vector2 = root.get_meta("sprite_size")
 	var t := Marker3D.new()
 	t.name = "StaffTip"

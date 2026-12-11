@@ -83,7 +83,10 @@ const HARBOR := ["env_harbor_boat", "env_harbor_buoy", "env_harbor_crate", "env_
 const ROCKY := ["env_rocky_lighthouse", "env_rocky_mussels", "env_rocky_rocks", "env_rocky_urchin", "env_rock_2", "env_seaweed_2"]
 const DEEP := ["env_deep_anchor", "env_deep_chest", "env_deep_jellyfish", "env_deep_kelp", "env_coral_3"]
 const LEVELS := [
-	{"title": "Sinop Kıyısı", "map": Vector2(0.9, 0.15), "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0, "decor": BEACH,
+	{"title": "Sinop Kıyısı", "map": Vector2(0.9, 0.15), "arena": "arena_1_sinop.jpg", "arena_px": Vector2(768, 1376), "arena_rect": Rect2(-62.5, -167, 515, 1082),
+		"path_px": [Vector2(-30, 1300), Vector2(80, 1270), Vector2(130, 1230), Vector2(150, 1160), Vector2(175, 1100), Vector2(250, 1062), Vector2(380, 1060), Vector2(480, 1040), Vector2(520, 990), Vector2(510, 930), Vector2(450, 890), Vector2(300, 862), Vector2(240, 830), Vector2(232, 780), Vector2(245, 735), Vector2(300, 702), Vector2(420, 695), Vector2(520, 680), Vector2(550, 640), Vector2(520, 590), Vector2(430, 555), Vector2(390, 500), Vector2(385, 420), Vector2(385, 340)],
+		"spots_px": [Vector2(93, 1195), Vector2(260, 1140), Vector2(385, 1140), Vector2(568, 1092), Vector2(185, 1000), Vector2(450, 975), Vector2(605, 905), Vector2(515, 830), Vector2(155, 780), Vector2(325, 795), Vector2(320, 640), Vector2(462, 640), Vector2(612, 640), Vector2(298, 480), Vector2(470, 480), Vector2(580, 520)],
+		 "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0, "decor": BEACH,
 	 "fish": {"hamsi": "hamsi", "istavrit": "istavrit", "yengec": "yengec", "ucan": "ucan"}},
 	{"title": "Galata Köprüsü", "map": Vector2(0.5, 0.21), "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.05, "decor": HARBOR,
 	 "fish": {"hamsi": "kefal", "istavrit": "istavrit", "yengec": "karagoz", "ucan": "zargana"}},

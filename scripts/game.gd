@@ -33,12 +33,12 @@ const CATCH_LINES := ["Yakaladım!", "Hop!", "Süper!", "Oh be!", "Bir tane daha
 
 # MARK: Harita (piksel koordinatı, y aşağı doğru artar)
 
-const PATH_POINTS := [
+const DEFAULT_PATH := [
 	Vector2(-30, 684), Vector2(300, 684), Vector2(300, 544), Vector2(90, 544),
 	Vector2(90, 394), Vector2(300, 394), Vector2(300, 244), Vector2(195, 244), Vector2(195, 119),
 ]
 
-const SPOT_POSITIONS := [
+const DEFAULT_SPOTS := [
 	Vector2(60, 614), Vector2(150, 614), Vector2(230, 614), Vector2(355, 614),
 	Vector2(30, 469), Vector2(160, 469), Vector2(240, 469), Vector2(330, 469),
 	Vector2(60, 319), Vector2(150, 319), Vector2(230, 319), Vector2(355, 319),
@@ -186,6 +186,11 @@ var state := "menu"           # "menu", "playing", "over"
 var selected_live: Array = [] # bu tur kullanılacak canlı yemler
 var bonus := {}               # olta -> yakalama bonusu (yüzde puan)
 
+var path_points: Array = DEFAULT_PATH    # bölümün balık yolu (arena resmine göre değişir)
+var spot_positions: Array = DEFAULT_SPOTS  # bölümün olta noktaları
+var temple_node: Node3D
+var gate_node: Node3D
+var water_node: MeshInstance3D
 var seg_lengths: Array = []
 var path_total := 0.0
 
@@ -307,10 +312,6 @@ func _ready() -> void:
 		profile.lures = ["surf_rapala"]
 	audio = AudioBank.new()
 	add_child(audio)
-	for i in range(PATH_POINTS.size() - 1):
-		var l: float = PATH_POINTS[i].distance_to(PATH_POINTS[i + 1])
-		seg_lengths.append(l)
-		path_total += l
 	_build_world()
 	_build_ui()
 	if is_demo and not take_shots:
@@ -332,7 +333,7 @@ func _clear_round() -> void:
 		if fx.node:
 			fx.node.queue_free()
 	spot_towers = []
-	for i in SPOT_POSITIONS.size():
+	for i in spot_positions.size():
 		spot_towers.append(null)
 		(spot_nodes[i] as Node3D).visible = true
 	towers = []
@@ -425,42 +426,25 @@ func _build_world() -> void:
 	camera.current = true
 	cam_offset = camera.position - target
 
-	_build_level()
-
-	for i in SPOT_POSITIONS.size():
-		var sp: Vector2 = SPOT_POSITIONS[i]
-		var pillar := Models.make_pillar(PILLAR_TOP)
-		pillar.position = to3d(sp)
-		spot_pillars.append(pillar)
-		add_child(pillar)
-		var marker := Node3D.new()
-		marker.position = to3d(sp, PILLAR_TOP + 0.02)
-		var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
-		ring.name = "Ring"
-		marker.add_child(ring)
-		add_child(marker)
-		spot_nodes.append(marker)
-
-	var temple := Models.make_temple()
-	temple.position = to3d(GOD_POS)
-	add_child(temple)
-	_add_foam(to3d(GOD_POS, WATER_Y + 0.02), 3.2, 0.0)
+	temple_node = Models.make_temple()
+	temple_node.position = to3d(GOD_POS)
+	add_child(temple_node)
 	god = Models.make_god()
 	god.position = to3d(GOD_POS, TEMPLE_TOP)
 	god.scale = Vector3.ONE * 1.3
 	god.rotation.y = PI   # yüzü kameraya dönük
 	add_child(god)
 	staff_tip = god.find_child("StaffTip", true, false) as Node3D
-	var gate := Models.make_gate()
-	gate.position = to3d(PATH_POINTS[PATH_POINTS.size() - 1]) + Vector3(0, 0, 0.3)
-	add_child(gate)
+	gate_node = Models.make_gate()
+	add_child(gate_node)
 
-	var water := MeshInstance3D.new()
-	water.mesh = _plane(Vector2(40, 50))
-	water.material_override = Models.textured("tex_water_surface.jpg", Color(1, 1, 1, 0.2), 0.2)
-	water.position = Vector3(0, WATER_Y, -2)
-	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
+	water_node = MeshInstance3D.new()
+	water_node.mesh = _plane(Vector2(40, 50))
+	water_node.material_override = Models.textured("tex_water_surface.jpg", Color(1, 1, 1, 0.2), 0.2)
+	water_node.position = Vector3(0, WATER_Y, -2)
+	water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water_node)
+	_build_level()
 
 	actors = Node3D.new()
 	add_child(actors)
@@ -615,16 +599,16 @@ func _plane(size: Vector2) -> PlaneMesh:
 
 func _dist_to_path(p: Vector2) -> float:
 	var best := INF
-	for i in range(PATH_POINTS.size() - 1):
-		var a: Vector2 = PATH_POINTS[i]
-		var b: Vector2 = PATH_POINTS[i + 1]
+	for i in range(path_points.size() - 1):
+		var a: Vector2 = path_points[i]
+		var b: Vector2 = path_points[i + 1]
 		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
 		best = minf(best, p.distance_to(q))
 	return best
 
 
 func _near_spot(p: Vector2, r: float) -> bool:
-	for sp in SPOT_POSITIONS:
+	for sp in spot_positions:
 		if p.distance_to(sp) < r:
 			return true
 	return false
@@ -633,9 +617,9 @@ func _near_spot(p: Vector2, r: float) -> bool:
 func _build_decor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
-	for i in range(PATH_POINTS.size() - 1):
-		var a: Vector2 = PATH_POINTS[i]
-		var b: Vector2 = PATH_POINTS[i + 1]
+	for i in range(path_points.size() - 1):
+		var a: Vector2 = path_points[i]
+		var b: Vector2 = path_points[i + 1]
 		var d := (b - a).normalized()
 		var n := Vector2(-d.y, d.x)
 		var length := a.distance_to(b)
@@ -671,12 +655,27 @@ func _build_level() -> void:
 	add_child(level_root)
 	var lv: Dictionary = Cfg.LEVELS[profile.level]
 	world_env.background_color = lv["bg"]
+	_setup_path(lv)
+	# Stitch arenası varsa: tek parça resim (nehir, kıyı, tapınak, kapı, platformlar resimde)
+	var arena := lv.has("arena")
+	temple_node.visible = not arena
+	gate_node.visible = not arena
+	water_node.visible = not arena
+	gate_node.position = to3d(path_points[path_points.size() - 1]) + Vector3(0, 0, 0.3)
+	for p in spot_pillars:
+		p.visible = not arena
+	if arena:
+		var r: Rect2 = lv["arena_rect"]
+		var ground := _strip(lv["arena"], r.size / PX)
+		ground.position = to3d(r.get_center(), 0.0)
+		level_root.add_child(ground)
+		return
 	level_root.add_child(Models.part(_plane(Vector2(40, 50)), Models.textured(lv["seabed"], Color.WHITE, 0.06), Vector3(0, -0.02, -2)))
 	var water := Models.textured(lv["channel"], Color.WHITE, 0.25)
 	var edge := Models.textured(lv["channel"], Color(0.55, 0.6, 0.75), 0.25)
-	for i in range(PATH_POINTS.size() - 1):
-		var a := to3d(PATH_POINTS[i])
-		var b := to3d(PATH_POINTS[i + 1])
+	for i in range(path_points.size() - 1):
+		var a := to3d(path_points[i])
+		var b := to3d(path_points[i + 1])
 		var mid := (a + b) / 2.0
 		var length := a.distance_to(b)
 		var horizontal := absf(a.z - b.z) < 0.01
@@ -684,7 +683,7 @@ func _build_level() -> void:
 		level_root.add_child(Models.part(Models.box(size), water, mid + Vector3(0, 0.03, 0)))
 		var edge_size := Vector3(length, 0.04, 1.45) if horizontal else Vector3(1.45, 0.04, length)
 		level_root.add_child(Models.part(Models.box(edge_size), edge, mid + Vector3(0, 0.01, 0)))
-	for p in PATH_POINTS:
+	for p in path_points:
 		level_root.add_child(Models.part(Models.cylinder(0.6, 0.6, 0.06, 16), water, to3d(p, 0.03)))
 		level_root.add_child(Models.part(Models.cylinder(0.72, 0.72, 0.04, 16), edge, to3d(p, 0.01)))
 	# Stitch kıyı şeritleri (sol/sağ), üstte tapınaklı yar ve su üstünde güneş ışığı
@@ -701,17 +700,55 @@ func _build_level() -> void:
 
 # MARK: Yol
 
+## Bölümün balık yolu ve olta noktaları; arena resmi varsa resim pikselinden oyun koordinatına çevrilir
+func _setup_path(lv: Dictionary) -> void:
+	path_points = DEFAULT_PATH
+	spot_positions = DEFAULT_SPOTS
+	if lv.has("arena"):
+		var r: Rect2 = lv["arena_rect"]
+		var px: Vector2 = lv["arena_px"]
+		# olta sütun yüksekliğinde durur; eğik kamerada yukarı kayar, resimdeki platforma otursun diye aşağı al
+		var lift := Vector2(0, PILLAR_TOP * 0.5 / 0.866 * PX)
+		path_points = lv["path_px"].map(func(p): return r.position + p / px * r.size)
+		spot_positions = lv["spots_px"].map(func(p): return r.position + p / px * r.size + lift)
+	seg_lengths = []
+	path_total = 0.0
+	for i in range(path_points.size() - 1):
+		var l: float = path_points[i].distance_to(path_points[i + 1])
+		seg_lengths.append(l)
+		path_total += l
+	for n in spot_pillars + spot_nodes:
+		n.queue_free()
+	spot_pillars = []
+	spot_nodes = []
+	spot_towers = []
+	for i in spot_positions.size():
+		var sp: Vector2 = spot_positions[i]
+		var pillar := Models.make_pillar(PILLAR_TOP)
+		pillar.position = to3d(sp)
+		spot_pillars.append(pillar)
+		add_child(pillar)
+		var marker := Node3D.new()
+		marker.position = to3d(sp, PILLAR_TOP + 0.02)
+		var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
+		ring.name = "Ring"
+		marker.add_child(ring)
+		add_child(marker)
+		spot_nodes.append(marker)
+		spot_towers.append(null)
+
+
 func sample_path(d: float) -> Array:
 	var remaining := maxf(d, 0.0)
 	for i in seg_lengths.size():
 		var length: float = seg_lengths[i]
-		var a: Vector2 = PATH_POINTS[i]
-		var b: Vector2 = PATH_POINTS[i + 1]
+		var a: Vector2 = path_points[i]
+		var b: Vector2 = path_points[i + 1]
 		if remaining <= length or i == seg_lengths.size() - 1:
 			var t := clampf(remaining / length, 0.0, 1.0) if length > 0.0 else 0.0
 			return [a.lerp(b, t), (b - a).normalized()]
 		remaining -= length
-	return [PATH_POINTS[PATH_POINTS.size() - 1], Vector2.UP]
+	return [path_points[path_points.size() - 1], Vector2.UP]
 
 
 # MARK: Oyun içi arayüz
@@ -1951,9 +1988,10 @@ func _set_view(home: bool, animate := true) -> void:
 func _apply_view(k: float) -> void:
 	view_k = k
 	var game_target := Vector3(0, 0, -1.85)
-	var home_target := to3d(GOD_POS + Vector2(0, 95), TEMPLE_TOP)
+	var arena: bool = Cfg.LEVELS[profile.level].has("arena")   # arena resminin dışı (ufuk) görünmesin
+	var home_target := to3d(GOD_POS + Vector2(0, 165 if arena else 95), TEMPLE_TOP)
 	camera.size = lerpf(10.8, 6.4, k)
-	var pitch := deg_to_rad(lerpf(60.0, 32.0, k))
+	var pitch := deg_to_rad(lerpf(60.0, 60.0 if arena else 32.0, k))
 	var tgt := game_target.lerp(home_target + Vector3(0, 1.6, 0), k)
 	camera.position = tgt + Vector3(0, sin(pitch), cos(pitch)) * 30.0
 	camera.look_at(tgt, Vector3.UP)
@@ -2009,8 +2047,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			break
 	if selected_tower == null:
 		for q in candidates:
-			for i in SPOT_POSITIONS.size():
-				if spot_towers[i] == null and SPOT_POSITIONS[i].distance_to(q) < 26.0:
+			for i in spot_positions.size():
+				if spot_towers[i] == null and spot_positions[i].distance_to(q) < 26.0:
 					selected_spot = i
 					break
 			if selected_spot >= 0:
@@ -2039,7 +2077,7 @@ func build(kind: String, spot: int) -> void:
 	if gold < cost or spot_towers[spot] != null:
 		return
 	gold -= cost
-	var t := Tower.new(kind, spot, SPOT_POSITIONS[spot])
+	var t := Tower.new(kind, spot, spot_positions[spot])
 	t.node = Models.make_tower(kind, t.data)
 	t.node.position = to3d(t.pos, PILLAR_TOP)
 	t.node.scale = Vector3.ONE * 0.2 * TOWER_SCALE
@@ -2198,6 +2236,11 @@ func _animate_world() -> void:
 		god.rotation.z = sin(clock * 40.0) * 0.08 * (god_shake / 0.5) if god_shake > 0.0 else sin(clock * 0.9) * 0.03
 		var squash := 1.0 + 0.03 * sin(clock * 2.4)
 		god.scale = Vector3(1.3 / sqrt(squash), 1.3 * squash, 1.3 / sqrt(squash))
+		var gs := god.get_node("Sprite") as Sprite3D   # güç kullanırken Stitch "strike" pozu
+		var gpose: Texture2D = god.get_meta("strike" if god_hop > 0.0 or god_shake > 0.0 else "idle")
+		if gs.texture != gpose:
+			gs.texture = gpose
+			gs.pixel_size = god.get_meta("sprite_size").y / gpose.get_height()
 
 
 func _update_abilities(dt: float) -> void:
