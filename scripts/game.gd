@@ -251,6 +251,7 @@ var screen: Control           # açık menü ekranı (yoksa null)
 var flash_rect: ColorRect
 var ui_root: Control
 var ui_font: FontVariation
+var body_font: Font
 var bubble_layer: Control
 var fly_layer: Control
 var menu_root: Control
@@ -717,9 +718,12 @@ func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
 
+	# Stitch yazı tipleri: Boogaloo (başlık/düğme), Capriola (açıklama metni)
 	ui_font = FontVariation.new()
-	ui_font.base_font = ThemeDB.fallback_font
-	ui_font.variation_embolden = 0.85
+	ui_font.base_font = load("res://fonts/Boogaloo-Regular.ttf")
+	ui_font.fallbacks = [ThemeDB.fallback_font]
+	body_font = load("res://fonts/Capriola-Regular.ttf")
+	body_font.fallbacks = [ThemeDB.fallback_font]
 	var th := Theme.new()
 	th.default_font = ui_font
 	th.default_font_size = 16
@@ -992,7 +996,7 @@ func _make_label(font_size: int, align: HorizontalAlignment) -> Label:
 	var label := Label.new()
 	label.horizontal_alignment = align
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_font_size_override("font_size", roundi(font_size * 1.15))  # Boogaloo dar, biraz büyüt
 	label.add_theme_color_override("font_outline_color", INK)
 	label.add_theme_constant_override("outline_size", maxi(4, int(font_size * 0.32)))
 	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
@@ -1551,6 +1555,9 @@ func _text(parent: Node, text: String, size := 15, color := INK, align := HORIZO
 	var l := _make_label(size, align)
 	l.text = text
 	l.add_theme_color_override("font_color", color)
+	if size <= 14:
+		l.add_theme_font_override("font", body_font)
+		l.add_theme_font_size_override("font_size", size)
 	if color.get_luminance() < 0.6:
 		l.add_theme_constant_override("outline_size", 0)
 		l.add_theme_constant_override("shadow_outline_size", 0)
