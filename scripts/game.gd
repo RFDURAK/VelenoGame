@@ -1448,6 +1448,15 @@ func _build_menu_root() -> void:
 	menu_root.size = Vector2(390, 844)
 	menu_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui_root.add_child(menu_root)
+	# ana ekran da Stitch menü arka planı (liman), alt ekranlarla aynı yerleşim
+	var home_bg := TextureRect.new()
+	home_bg.texture = load("res://models/bg_menu.jpg")
+	home_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	home_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	home_bg.position = Vector2(0, 62)
+	home_bg.size = Vector2(390, 782)
+	home_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(home_bg)
 
 	# üst kaynak çubuğu (Stitch: koyu mavi şerit, ahşap marka hapı, beyaz elmas hapı)
 	var header := Panel.new()
