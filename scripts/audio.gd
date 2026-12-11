@@ -79,6 +79,7 @@ func stop_all() -> void:
 			(c as AudioStreamPlayer).stream = null
 	game_music = null
 	menu_music = null
+	streams.clear()
 
 
 func set_muted(value: bool) -> void:

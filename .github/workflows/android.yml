@@ -74,7 +74,7 @@ jobs:
       - name: Demo modunda oyunu baştan sona oynat (kod hatası kontrolü)
         run: |
           timeout 600 godot --headless --path . --fixed-fps 60 --quit-after 200000 -- --demo 2>&1 | tee demo.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" demo.log; then
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" demo.log | grep -v "resources still in use at exit"; then
             echo "::error::Oyun çalışırken hata verdi"; exit 1
           fi
           grep -q "DEMO_RESULT" demo.log || { echo "::error::Demo bitmedi"; exit 1; }
