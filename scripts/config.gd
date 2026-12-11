@@ -32,10 +32,33 @@ const TOWERS := {
 ## Su canlıları. Canları yok: bir başarılı atışta yakalanırlar.
 ## satiety: kaç saniye yem yerse çatlar
 const CREATURES := {
-	"hamsi":    {"title": "Hamsi",      "speed": 62.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "color": Color(0.45, 0.62, 0.9)},
-	"istavrit": {"title": "İstavrit",   "speed": 115.0, "reward": 6,  "satiety": 4.0, "jumps": false, "color": Color(0.3, 0.78, 0.4)},
-	"yengec":   {"title": "Yengeç",     "speed": 37.0,  "reward": 12, "satiety": 6.0, "jumps": false, "color": Color(0.90, 0.35, 0.25)},
-	"ucan":     {"title": "Uçan balık", "speed": 85.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "color": Color(0.2, 0.45, 1.0)},
+	"hamsi":    {"title": "Hamsi",      "speed": 62.0,  "reward": 3,  "satiety": 4.0, "jumps": false, "color": Color(0.45, 0.62, 0.9), "fact": "Karadeniz'in simgesi; kışın kıyıya sürüyle gelir."},
+	"istavrit": {"title": "İstavrit",   "speed": 115.0, "reward": 6,  "satiety": 4.0, "jumps": false, "color": Color(0.3, 0.78, 0.4), "fact": "Hızlı sürü balığı; çapari ve LRF ile her mevsim tutulur."},
+	"yengec":   {"title": "Yengeç",     "speed": 37.0,  "reward": 12, "satiety": 6.0, "jumps": false, "bottom": true, "color": Color(0.90, 0.35, 0.25), "fact": "Yan yan yürür; kıskaçlarına dikkat!"},
+	"ucan":     {"title": "Uçan balık", "speed": 85.0,  "reward": 5,  "satiety": 4.0, "jumps": true,  "color": Color(0.2, 0.45, 1.0), "fact": "Yüzgeçleriyle suyun üstünde metrelerce süzülebilir."},
+	# Sezon 1'in diğer bölümlerinde çıkan canlılar. catch: o canlı için olta başına yakalama yüzdesi.
+	# bottom: dipte yürür/yatar; fact: Balıklar ekranında keşfedilince gösterilen gerçek bilgi.
+	"kefal":      {"title": "Kefal",       "speed": 70.0,  "reward": 6,  "satiety": 4.0, "jumps": false, "catch": {"lrf": 35, "net": 50, "aji": 20, "surf": 20}, "fact": "Limanlarda sürüyle dolaşır; ekmek hamuru ve ince takımla tutulur."},
+	"karagoz":    {"title": "Karagöz",     "speed": 65.0,  "reward": 9,  "satiety": 4.0, "jumps": false, "catch": {"lrf": 30, "surf": 35, "net": 25}, "fact": "Kayalık diplerde yaşar; teke karidesi ve boru kurduna gelir."},
+	"zargana":    {"title": "Zargana",     "speed": 125.0, "reward": 7,  "satiety": 4.0, "jumps": true,  "catch": {"aji": 40, "spin": 30, "surf": 25}, "fact": "Uzun gagalı yüzey balığı; eskiden iğnesiz ipek ipliğiyle tutulurdu."},
+	"mezgit":     {"title": "Mezgit",      "speed": 60.0,  "reward": 5,  "satiety": 4.0, "jumps": false, "catch": {"lrf": 35, "surf": 30, "jig": 20, "net": 40}, "fact": "Karadeniz'in kış balığı; çapari ve kurt yemiyle bolca tutulur."},
+	"lufer":      {"title": "Lüfer",       "speed": 120.0, "reward": 10, "satiety": 4.0, "jumps": false, "catch": {"spin": 45, "surf": 35, "jig": 25, "lrf": 15}, "fact": "Boğaz'ın efsanesi; sonbaharda hamsi peşinde gelir. Küçüğüne çinekop denir."},
+	"iskorpit":   {"title": "İskorpit",    "speed": 45.0,  "reward": 10, "satiety": 5.0, "jumps": false, "bottom": true, "catch": {"jig": 40, "lrf": 25}, "fact": "Dikenleri zehirlidir! Batarsa yarayı dayanılabilir sıcak suda tut, buz koyma."},
+	"barbunya":   {"title": "Barbunya",    "speed": 55.0,  "reward": 8,  "satiety": 4.0, "jumps": false, "catch": {"surf": 40, "lrf": 30, "net": 35}, "fact": "Bıyıklarıyla kumu eşeleyerek yem arar."},
+	"palamut":    {"title": "Palamut",     "speed": 130.0, "reward": 12, "satiety": 4.0, "jumps": false, "catch": {"spin": 40, "jig": 40, "surf": 30}, "fact": "Sonbaharda Karadeniz'den Marmara'ya göç eder; çapari ve kaşıkla tutulur."},
+	"kalkan":     {"title": "Kalkan",      "speed": 35.0,  "reward": 25, "satiety": 6.0, "jumps": false, "bottom": true, "catch": {"surf": 45, "jig": 25}, "fact": "Kumun içine gömülen yassı balık; avı 15 Nisan-15 Haziran arası yasaktır."},
+	"cipura":     {"title": "Çipura",      "speed": 60.0,  "reward": 12, "satiety": 4.0, "jumps": false, "catch": {"surf": 40, "lrf": 25, "net": 30}, "fact": "Alnındaki altın bantla tanınır; teke karidesine bayılır."},
+	"kalamar":    {"title": "Kalamar",     "speed": 90.0,  "reward": 15, "satiety": 4.0, "jumps": false, "catch": {"aji": 40, "jig": 30, "lrf": 25}, "fact": "Geceleri ışığa gelir; karides şekilli egi ile tutulur."},
+	"murekkep":   {"title": "Mürekkep balığı", "speed": 55.0, "reward": 14, "satiety": 5.0, "jumps": false, "catch": {"jig": 30, "aji": 30, "lrf": 25}, "fact": "Tehlikede mürekkep püskürtür. Halk arasında sübye de denir."},
+	"levrek":     {"title": "Levrek",      "speed": 80.0,  "reward": 14, "satiety": 4.0, "jumps": false, "catch": {"spin": 45, "surf": 30, "lrf": 25}, "fact": "Köpüklü kıyıların avcısı; maket balık (rapala) ile tutulur."},
+	"ahtapot":    {"title": "Ahtapot",     "speed": 40.0,  "reward": 18, "satiety": 6.0, "jumps": false, "bottom": true, "catch": {"jig": 40, "surf": 15}, "fact": "Sekiz kollu ve çok zeki; avı 15 Nisan-31 Ekim arası yasaktır."},
+	"denizanasi": {"title": "Denizanası",  "speed": 30.0,  "reward": 2,  "satiety": 3.0, "jumps": false, "catch": {"net": 40}, "fact": "Yakar! Değen yeri tatlı suyla değil deniz suyuyla yıka."},
+	"lahos":      {"title": "Lahos",       "speed": 45.0,  "reward": 30, "satiety": 6.0, "jumps": false, "catch": {"jig": 35, "surf": 20}, "fact": "İri bir orfoz akrabası; 1 Haziran-31 Ağustos arası avı yasaktır."},
+	"orfoz":      {"title": "Orfoz",       "speed": 40.0,  "reward": 40, "satiety": 7.0, "jumps": false, "catch": {"jig": 35, "surf": 15}, "fact": "Koruma altında! Gerçekte avı tamamen yasak; oyunda tutup geri bırakıyoruz."},
+	"balon":      {"title": "Balon balığı", "speed": 70.0, "reward": 20, "satiety": 4.0, "jumps": false, "catch": {"spin": 30, "jig": 30, "net": 20}, "fact": "Çok zehirli, asla yenmez! İstilacı olduğu için devlet tutulan her birine ödül verir."},
+	"trakonya":   {"title": "Trakonya",    "speed": 50.0,  "reward": 9,  "satiety": 4.0, "jumps": false, "bottom": true, "catch": {"surf": 35, "lrf": 25, "jig": 25}, "fact": "Sırt dikeni zehirlidir; batarsa sıcak su, sonra doktor."},
+	"vatoz":      {"title": "Vatoz",       "speed": 40.0,  "reward": 22, "satiety": 6.0, "jumps": false, "bottom": true, "catch": {"surf": 40, "jig": 25}, "fact": "Kuyruğundaki diken batarsa sıcak suda tut ve doktora git."},
+	"muren":      {"title": "Müren",       "speed": 45.0,  "reward": 20, "satiety": 5.0, "jumps": false, "catch": {"jig": 30, "surf": 25}, "fact": "Kaya kovuklarında yaşar; ısırığı sert olduğundan elle tutulmaz."},
 }
 
 ## Yakalama tablosu: her atışta tutma ihtimali (yüzde). 0 = bu olta o canlıyı tutamaz.
@@ -53,16 +76,29 @@ const MAX_CHANCE := 95
 ## Ağ: düştüğü yerin bu yarıçapındaki (piksel) bütün balıklara ayrı ayrı şans tanır
 const NET_RADIUS := 48.0
 
-## Bölümler (sezon 1). Hepsi aynı yolu kullanır; zemin, kanal, süsler ve balık hızı değişir.
+## Bölümler (sezon 1): Türkiye'nin ünlü balık noktaları. Hepsi aynı yolu kullanır; zemin, kanal, süsler,
+## balık hızı ve canlılar değişir. fish: WAVES içindeki canlı -> o bölümde onun yerine çıkan canlı.
+const BEACH := ["env_rock_1", "env_rock_2", "env_rock_3", "env_coral_1", "env_coral_2", "env_coral_3", "env_seaweed_1", "env_seaweed_2", "env_starfish", "env_shell"]
+const HARBOR := ["env_harbor_boat", "env_harbor_buoy", "env_harbor_crate", "env_harbor_pier_posts", "env_rock_1", "env_seaweed_1", "env_shell"]
+const ROCKY := ["env_rocky_lighthouse", "env_rocky_mussels", "env_rocky_rocks", "env_rocky_urchin", "env_rock_2", "env_seaweed_2"]
+const DEEP := ["env_deep_anchor", "env_deep_chest", "env_deep_jellyfish", "env_deep_kelp", "env_coral_3"]
 const LEVELS := [
-	{"title": "Karadeniz Kıyısı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0,
-	 "decor": ["env_rock_1", "env_rock_2", "env_rock_3", "env_coral_1", "env_coral_2", "env_coral_3", "env_seaweed_1", "env_seaweed_2", "env_starfish", "env_shell"]},
-	{"title": "Liman", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.1,
-	 "decor": ["env_harbor_boat", "env_harbor_buoy", "env_harbor_crate", "env_harbor_pier_posts", "env_rock_1", "env_seaweed_1", "env_shell"]},
-	{"title": "Kayalık Sahil", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.06, 0.2, 0.3), "speed": 1.2,
-	 "decor": ["env_rocky_lighthouse", "env_rocky_mussels", "env_rocky_rocks", "env_rocky_urchin", "env_rock_2", "env_seaweed_2"]},
-	{"title": "Derin Deniz", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.06, 0.16), "speed": 1.3,
-	 "decor": ["env_deep_anchor", "env_deep_chest", "env_deep_jellyfish", "env_deep_kelp", "env_coral_3"]},
+	{"title": "Sinop Kıyısı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0, "decor": BEACH,
+	 "fish": {"hamsi": "hamsi", "istavrit": "istavrit", "yengec": "yengec", "ucan": "ucan"}},
+	{"title": "Galata Köprüsü", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.05, "decor": HARBOR,
+	 "fish": {"hamsi": "kefal", "istavrit": "istavrit", "yengec": "karagoz", "ucan": "zargana"}},
+	{"title": "Rumeli Kavağı", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.06, 0.2, 0.3), "speed": 1.1, "decor": ROCKY,
+	 "fish": {"hamsi": "mezgit", "istavrit": "lufer", "yengec": "iskorpit", "ucan": "zargana"}},
+	{"title": "Çanakkale Boğazı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.24, 0.36), "speed": 1.15, "decor": BEACH,
+	 "fish": {"hamsi": "barbunya", "istavrit": "palamut", "yengec": "kalkan", "ucan": "ucan"}},
+	{"title": "Cunda Adası", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.24, 0.34), "speed": 1.2, "decor": HARBOR,
+	 "fish": {"hamsi": "cipura", "istavrit": "kalamar", "yengec": "murekkep", "ucan": "zargana"}},
+	{"title": "Bodrum", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.05, 0.22, 0.34), "speed": 1.25, "decor": ROCKY,
+	 "fish": {"hamsi": "karagoz", "istavrit": "levrek", "yengec": "ahtapot", "ucan": "ucan"}},
+	{"title": "Kaş", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.08, 0.2), "speed": 1.3, "decor": DEEP,
+	 "fish": {"hamsi": "denizanasi", "istavrit": "kalamar", "yengec": "lahos", "ucan": "orfoz"}},
+	{"title": "Antalya Körfezi", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.06, 0.16), "speed": 1.35, "decor": DEEP,
+	 "fish": {"hamsi": "trakonya", "istavrit": "balon", "yengec": "vatoz", "ucan": "muren"}},
 ]
 
 ## Dalgalar: her dalga bir grup listesi (canlı, sayı, aralık sn, başlangıç gecikmesi sn)
@@ -94,7 +130,8 @@ const LEVEL_MULT := [0.40, 0.48, 0.56, 0.64, 0.72, 0.80, 0.88, 0.96, 1.04, 1.12]
 const LEVEL_COST := [60, 90, 140, 210, 310, 460, 680, 1000, 1450]   # seviye i -> i+1 (elmas)
 
 static func catch_chance(tower_kind: String, creature_kind: String, bonus := 0, level := 1) -> float:
-	var base: int = CATCH[tower_kind][creature_kind]
+	var row: Dictionary = CREATURES[creature_kind].get("catch", {})
+	var base: int = int(row.get(tower_kind, 0)) if not row.is_empty() else int(CATCH[tower_kind].get(creature_kind, 0))
 	if base <= 0:
 		return 0.0
 	var mult: float = LEVEL_MULT[clampi(level, 1, MAX_LEVEL) - 1]

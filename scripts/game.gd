@@ -1113,7 +1113,7 @@ func _refresh_panel() -> void:
 ## Seçili oltanın canlı başına yakalama ihtimalleri (bonuslar dahil)
 func _chance_text(kind: String) -> String:
 	var parts: Array = []
-	for ck in ["hamsi", "istavrit", "yengec", "ucan"]:
+	for ck in Cfg.LEVELS[profile.level]["fish"].values():
 		var ch := Cfg.catch_chance(kind, ck, int(bonus.get(kind, 0)), profile.tower_level(kind))
 		if ch > 0.0:
 			parts.append("%s %%%d" % [Cfg.CREATURES[ck]["title"], int(round(ch * 100.0))])
@@ -1708,8 +1708,8 @@ func show_bag() -> void:
 	for t in Cfg.TOWER_ORDER:
 		var td: Dictionary = Cfg.TOWERS[t]
 		var fish: Array = []
-		for k in Cfg.CREATURES.keys():
-			if int(Cfg.CATCH[t].get(k, 0)) > 0:
+		for k in Cfg.LEVELS[profile.level]["fish"].values():   # seçili bölümde tutabildikleri
+			if Cfg.catch_chance(t, k) > 0.0 and not fish.has(Cfg.CREATURES[k]["title"]):
 				fish.append(Cfg.CREATURES[k]["title"])
 		var lv := profile.tower_level(t)
 		var maxed := lv >= Cfg.MAX_LEVEL
@@ -1717,7 +1717,7 @@ func show_bag() -> void:
 		var best := 0
 		for k in Cfg.CREATURES.keys():
 			best = maxi(best, roundi(Cfg.catch_chance(t, k, int(bonus[t]), lv) * 100.0))
-		_row(box, "%s  Sv.%d" % [td["title"], lv], "En iyi şans %%%d. Tutar: %s" % [best, ", ".join(fish)],
+		_row(box, "%s  Sv.%d" % [td["title"], lv], "En iyi şans %%%d. Bu bölümde: %s" % [best, ", ".join(fish) if not fish.is_empty() else "yok"],
 			"MAKS" if maxed else str(cost), not maxed and profile.diamonds >= cost, C_PLAY, func():
 				if profile.upgrade_tower(t):
 					audio.play("coin", -4.0, 1.2)
@@ -1769,7 +1769,7 @@ func show_fish() -> void:
 		var n := int(profile.caught.get(k, 0))
 		if n > 0:
 			found += 1
-			_bag_row(box, "res://models/%s.png" % k, Color.WHITE, Cfg.CREATURES[k]["title"], "Yakalanan: %d  •  Ödül: %d altın" % [n, int(Cfg.CREATURES[k]["reward"])])
+			_bag_row(box, "res://models/%s.png" % k, Color.WHITE, Cfg.CREATURES[k]["title"], "Yakalanan: %d  •  Ödül: %d altın\n%s" % [n, int(Cfg.CREATURES[k]["reward"]), Cfg.CREATURES[k].get("fact", "")])
 		else:
 			_bag_row(box, "res://models/%s.png" % k, Color(0, 0, 0, 0.85), "???", "Henüz keşfedilmedi. Yakalayınca açılır.")
 	_text(box, "Keşfedilen: %d / %d" % [found, Cfg.CREATURES.size()], 14, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
@@ -1992,7 +1992,7 @@ func start_next_wave() -> void:
 	var queue: Array = []
 	for group in Cfg.WAVES[next_wave]:
 		for i in int(group["count"]):
-			queue.append([float(group["delay"]) + float(i) * float(group["interval"]), group["kind"]])
+			queue.append([float(group["delay"]) + float(i) * float(group["interval"]), Cfg.LEVELS[profile.level]["fish"].get(group["kind"], group["kind"])])
 	queue.sort_custom(func(a, b): return a[0] < b[0])
 	spawn_queue = queue
 	wave_clock = 0.0
@@ -2343,7 +2343,7 @@ func _yaw(d: Vector2) -> float:
 
 
 func _base_height(c: Creature) -> float:
-	return 0.12 if c.kind == "yengec" else SWIM_Y
+	return 0.12 if c.data.get("bottom", false) else SWIM_Y
 
 
 func _sync_visuals(dt: float) -> void:
@@ -2388,7 +2388,7 @@ func _sync_visuals(dt: float) -> void:
 			var spr := c.model.get_node_or_null("Sprite") as Sprite3D
 			if spr and absf(c.dir.x) > 0.05:   # Stitch balıkları sola bakar
 				spr.flip_h = c.dir.x > 0.0
-		if c.kind == "yengec":
+		if c.data.get("bottom", false):
 			c.model.rotation.z = sin(clock * 9.0 + c.wiggle_seed) * 0.08
 		elif c.stun_timer <= 0.0:
 			var wiggle := 22.0 if c.eating else 12.0

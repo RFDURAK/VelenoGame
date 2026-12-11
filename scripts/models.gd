@@ -8,6 +8,9 @@ const MODEL_DIR := "res://models/"
 
 ## Resimlerin oyundaki boyu (uzun kenar, birim). Olta resimleri kendi sütunuyla gelir.
 const SPRITE_SIZE := {"hamsi": 0.55, "istavrit": 0.65, "ucan": 0.7, "yengec": 0.75,
+	"kefal": 0.75, "karagoz": 0.65, "zargana": 0.9, "mezgit": 0.65, "lufer": 0.85, "iskorpit": 0.65, "barbunya": 0.6,
+	"palamut": 0.9, "kalkan": 0.9, "cipura": 0.7, "kalamar": 0.8, "murekkep": 0.7, "levrek": 0.85, "ahtapot": 0.85,
+	"denizanasi": 0.75, "lahos": 1.0, "orfoz": 1.15, "balon": 0.7, "trakonya": 0.65, "vatoz": 1.0, "muren": 1.0,
 	"god": 2.5, "temple": 4.6, "pillar": 1.15, "fisher": 2.0, "env_gate": 2.6,
 	"env_rock": 0.8, "env_coral": 0.75, "env_seaweed": 0.8, "env_starfish": 0.35, "env_shell": 0.32,
 	"fx_bait_ball": 0.22, "fx_bait_pile": 0.9, "fx_lightning": 3.2, "fx_splash": 1.2, "fx_catch_net": 1.3,
