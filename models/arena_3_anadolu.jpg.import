@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://irl43x4ied02"
-path="res://.godot/imported/arena_3_rumeli.jpg-8c86f2b62cdf47ef830db4cee006340a.ctex"
+uid="uid://cjr7uvm6vrant"
+path="res://.godot/imported/arena_3_anadolu.jpg-ad6616bf80609b713ed30b459d1ebb8a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/arena_3_rumeli.jpg"
-dest_files=["res://.godot/imported/arena_3_rumeli.jpg-8c86f2b62cdf47ef830db4cee006340a.ctex"]
+source_file="res://models/arena_3_anadolu.jpg"
+dest_files=["res://.godot/imported/arena_3_anadolu.jpg-ad6616bf80609b713ed30b459d1ebb8a.ctex"]
 
 [params]
 
