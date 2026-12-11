@@ -26,6 +26,8 @@ const C_FOAM := Color("90E0EF")
 const C_PLAY := Color("10B981")
 const C_PAPER := Color("F6FAFB")
 const C_MUTED := Color("3E494B")
+## Sahte yem -> Stitch yem ikonu (art/ui)
+const LURE_ICONS := {"parlak_silikon": "lure_soft_shad", "surf_rapala": "lure_rapala", "altin_kasik": "lure_spoon", "agir_jig": "lure_metal_jig", "fosforlu_jig": "lure_micro_jig"}
 const EMOTES := [["smile", "Aferin uşağum!"], ["laugh", "Hahaha!"], ["angry", "Ula!"], ["wow", "Hayda!"]]
 const CATCH_LINES := ["Yakaladım!", "Hop!", "Süper!", "Oh be!", "Bir tane daha!"]
 
@@ -1161,6 +1163,34 @@ func _update_hud() -> void:
 	info_label.text = "Yakalanan %d%s" % [caught_count, extra]
 
 
+## Dalga başlarken ekrana gelen Stitch dalga afişi ve "DALGA N" yazısı
+func _wave_banner(n: int) -> void:
+	var holder := Control.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size = Vector2(240, 200)
+	holder.position = Vector2(75, 250)
+	holder.pivot_offset = holder.size / 2.0
+	ui_root.add_child(holder)
+	var img := TextureRect.new()
+	img.texture = load("res://art/ui/fx_wave_banner.png")
+	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	img.size = holder.size
+	img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(img)
+	var l := _make_label(34, HORIZONTAL_ALIGNMENT_CENTER)
+	l.text = "DALGA %d" % n
+	l.size = Vector2(240, 50)
+	l.position = Vector2(0, 75)
+	holder.add_child(l)
+	holder.scale = Vector2(0.3, 0.3)
+	var tw := holder.create_tween()
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(1.0)
+	tw.tween_property(holder, "modulate:a", 0.0, 0.4)
+	tw.tween_callback(holder.queue_free)
+
+
 func show_toast(text: String) -> void:
 	toast_label.text = text
 	toast_time = 2.7
@@ -1306,20 +1336,15 @@ func _build_menu_root() -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	header.add_theme_stylebox_override("panel", _box_style(C_DEEP, 0, 3, 3))
 	menu_root.add_child(header)
-	var badge := Panel.new()
-	badge.position = Vector2(10, 12)
-	badge.size = Vector2(140, 40)
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel", UISkin.box(C_WOOD, 20, 3, 4))
-	menu_root.add_child(badge)
-	var brand_ic := UIIcon.new("wave", 28)
-	brand_ic.position = Vector2(8, 3)
-	badge.add_child(brand_ic)
-	var name_l := _make_label(22, HORIZONTAL_ALIGNMENT_LEFT)
-	name_l.text = "REIS"
-	name_l.position = Vector2(42, 0)
-	name_l.size = Vector2(94, 32)
-	badge.add_child(name_l)
+	# Stitch logosu: "REIS - Fish Tower Defense"
+	var logo_img := TextureRect.new()
+	logo_img.texture = load("res://art/ui/logo_reis.png")
+	logo_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo_img.position = Vector2(8, 2)
+	logo_img.size = Vector2(120, 66)
+	logo_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(logo_img)
 
 	diamond_label = _pill(menu_root, "diamond", Vector2(252, 12), 130, C_PAPER)
 
@@ -1689,7 +1714,7 @@ func show_shop() -> void:
 				if profile.buy_lure(id):
 					audio.play("coin")
 				show_shop()
-				_refresh_menu(), "lure", tower_col)
+				_refresh_menu(), "res://art/ui/%s.png" % LURE_ICONS.get(id, "lure_rapala"), tower_col)
 	_text(box, "Canlı yemler: tek tur, tur başında seçilir", 13, C_MUTED)
 	for id in Cfg.LIVE_ORDER:
 		var lb: Dictionary = Cfg.LIVE_BAITS[id]
@@ -1722,7 +1747,7 @@ func show_bag() -> void:
 				if profile.upgrade_tower(t):
 					audio.play("coin", -4.0, 1.2)
 					_refresh_menu()
-					show_bag(), "res://models/fisher_%s_idle.png" % t)
+					show_bag(), "res://models/fisher_%s_%s.png" % [t, "t2" if lv >= 5 else "idle"])
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
@@ -1743,14 +1768,44 @@ func show_bag() -> void:
 
 ## Bölüm seçme: açılan bölümler yıldızlarıyla, kapalılar kilitli
 func show_levels() -> void:
-	var box := _open_screen("Bölümler", 520, C_DEEP)
+	var box := _open_screen("Bölümler", 640, C_DEEP)
+	# Stitch Türkiye haritası üzerinde bölüm noktaları (konumlar Cfg.LEVELS "map", haritaya oranla)
+	var holder := Control.new()
+	holder.custom_minimum_size = Vector2(320, 560)
+	box.add_child(holder)
+	var map := TextureRect.new()
+	map.texture = load("res://art/ui/map_turkey.jpg")
+	map.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	map.stretch_mode = TextureRect.STRETCH_SCALE
+	map.position = Vector2((320.0 - 312.0) / 2.0, 0)
+	map.size = Vector2(312, 560)
+	holder.add_child(map)
 	for i in Cfg.LEVELS.size():
 		var lv: Dictionary = Cfg.LEVELS[i]
 		var open := i < profile.level_stars.size()
-		var cur := i == profile.level
-		var desc := ("%d / 3 yıldız" % int(profile.level_stars[i])) if open else "Önceki bölümü kazanınca açılır"
-		_row(box, "%d. %s" % [i + 1, lv["title"]], desc, "Seçili" if cur else ("Seç" if open else "Kilitli"), open and not cur,
-			C_PLAY if cur else C_GOLD, func(): _select_level(i), "star" if open else "lock", Color.WHITE, "check" if cur else "play")
+		var done := open and int(profile.level_stars[i]) > 0
+		var p: Vector2 = map.position + lv["map"] * map.size
+		var node := TextureButton.new()
+		node.texture_normal = load("res://art/ui/map_node_%s.png" % ("done" if done else ("open" if open else "locked")))
+		node.ignore_texture_size = true
+		node.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
+		var s := 52.0 if i == profile.level else 40.0
+		node.size = Vector2(s, s)
+		node.position = p - node.size / 2.0
+		node.disabled = not open
+		node.pressed.connect(func(): _select_level(i))
+		holder.add_child(node)
+		var num := _make_label(16, HORIZONTAL_ALIGNMENT_CENTER)
+		num.text = str(i + 1)
+		num.size = node.size
+		num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		node.add_child(num)
+		var name_l := _make_label(12, HORIZONTAL_ALIGNMENT_CENTER)
+		name_l.text = lv["title"] + (("\n%d/3 yıldız" % int(profile.level_stars[i])) if done else "")
+		name_l.size = Vector2(110, 34)
+		name_l.position = Vector2(clampf(p.x - 55.0, 0.0, 210.0), p.y + s / 2.0 - 4.0)
+		name_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(name_l)
 
 
 func _select_level(i: int) -> void:
@@ -1954,6 +2009,8 @@ func build(kind: String, spot: int) -> void:
 	actors.add_child(t.node)
 	t.fisher = t.node.get_node("Fisher") as Node3D
 	t.tip = t.fisher.find_child("RodTip", true, false) as Node3D
+	if profile.tower_level(kind) >= 5:   # 5. seviyeden sonra yeni görünüş (Stitch t2)
+		t.fisher.set_meta("idle", load("res://models/fisher_%s_t2.png" % kind))
 	t.seed = randf_range(0.0, 10.0)
 	towers.append(t)
 	spot_towers[spot] = t
@@ -1999,7 +2056,7 @@ func start_next_wave() -> void:
 	next_wave += 1
 	wave_in_progress = true
 	audio.play("wave", -4.0)
-	show_toast("Dalga %d geliyor!" % next_wave)
+	_wave_banner(next_wave)
 	_update_hud()
 
 
@@ -2285,6 +2342,7 @@ func _resolve(b: Bait) -> void:
 				if randf() < Cfg.catch_chance("net", c.kind, int(bonus.get("net", 0)), profile.tower_level("net")):
 					_caught(c, b.tower)
 					got = true
+		_fade_sprite("fx_ripple", to3d(b.pos, WATER_Y + 0.05), 0.6)
 		if not got:
 			_float_text("kaçtı", b.pos, Color(1, 1, 1, 0.8), 0.7)
 		return
@@ -2321,6 +2379,8 @@ func _caught(c: Creature, t: Tower) -> void:
 	_glow(to3d(c.pos, WATER_Y + 0.3), Color(1.0, 0.85, 0.4, 0.9), 1.6, 0.35)
 	_shockwave(c.pos, 34.0, Color(1.0, 0.95, 0.7, 0.9), 0.4)
 	_particles(to3d(c.pos, WATER_Y), Color(0.9, 0.97, 1.0, 0.9), 10, 2.0, 0.5, 6.0, 1.0, 40.0)
+	_fade_sprite("fx_fish_jump", to3d(c.pos, WATER_Y + 0.3), 0.6)
+	_fade_sprite("fx_catch_star", to3d(c.pos, WATER_Y + 1.1), 0.55)
 	audio.play("catch", -6.0)
 	audio.play("splash", -12.0)
 
@@ -2388,6 +2448,12 @@ func _sync_visuals(dt: float) -> void:
 			var spr := c.model.get_node_or_null("Sprite") as Sprite3D
 			if spr and absf(c.dir.x) > 0.05:   # Stitch balıkları sola bakar
 				spr.flip_h = c.dir.x > 0.0
+			if c.model.has_meta("frames"):   # yüzme animasyonu
+				var fr: Array = c.model.get_meta("frames")
+				var ftex: Texture2D = fr[int(clock * 9.0 + c.wiggle_seed) % fr.size()]
+				if spr and spr.texture != ftex:
+					spr.texture = ftex
+					spr.pixel_size = float(Models.SPRITE_SIZE[c.kind]) / maxf(ftex.get_width(), ftex.get_height())
 		if c.data.get("bottom", false):
 			c.model.rotation.z = sin(clock * 9.0 + c.wiggle_seed) * 0.08
 		elif c.stun_timer <= 0.0:
@@ -2413,7 +2479,7 @@ func _sync_visuals(dt: float) -> void:
 			lean = 0.35 * sin(k * PI * 2.0) if k < 0.5 else -0.25 * sin((k - 0.5) * PI * 2.0)
 		# atış pozu (Stitch "cast" resmi), boyu bekleme resmiyle aynı kalsın
 		var spr := t.fisher.get_node("Sprite") as Sprite3D
-		var pose: Texture2D = t.fisher.get_meta("cast" if t.cast_t > 0.0 else "idle")
+		var pose: Texture2D = t.fisher.get_meta("cheer" if t.cheer_t > 0.0 else ("cast" if t.cast_t > 0.0 else "idle"))
 		if spr.texture != pose:
 			spr.texture = pose
 			spr.pixel_size = t.fisher.get_meta("sprite_size").y / pose.get_height()
@@ -2661,6 +2727,7 @@ func _update_effects(dt: float) -> void:
 				fx.node.rotation.y = -fx.t * 9.0
 			"fade":
 				(fx.node.get_node("Sprite") as Sprite3D).modulate.a = 1.0 - k * k
+				fx.node.scale = Vector3.ONE * (0.7 + 0.5 * sqrt(k))
 			"glow":
 				var gs: float = fx.radius * (0.5 + 0.7 * sqrt(k))
 				fx.node.scale = Vector3(gs, gs, gs)

@@ -13,7 +13,7 @@ const SPRITE_SIZE := {"hamsi": 0.55, "istavrit": 0.65, "ucan": 0.7, "yengec": 0.
 	"denizanasi": 0.75, "lahos": 1.0, "orfoz": 1.15, "balon": 0.7, "trakonya": 0.65, "vatoz": 1.0, "muren": 1.0,
 	"god": 2.5, "temple": 4.6, "pillar": 1.15, "fisher": 2.0, "env_gate": 2.6,
 	"env_rock": 0.8, "env_coral": 0.75, "env_seaweed": 0.8, "env_starfish": 0.35, "env_shell": 0.32,
-	"fx_bait_ball": 0.22, "fx_bait_pile": 0.9, "fx_lightning": 3.2, "fx_splash": 1.2, "fx_catch_net": 1.3,
+	"fx_bait_ball": 0.22, "fx_bait_pile": 0.9, "fx_lightning": 3.2, "fx_splash": 1.2, "fx_catch_net": 1.3, "fx_catch_star": 0.9, "fx_fish_jump": 1.3, "fx_ripple": 0.9, "fx_coin_burst": 1.1,
 	"env_harbor_boat": 1.3, "env_harbor_pier_posts": 1.0, "env_harbor_buoy": 0.6, "env_harbor_crate": 0.7,
 	"env_rocky_lighthouse": 1.8, "env_rocky_rocks": 0.9, "env_rocky_mussels": 0.7, "env_rocky_urchin": 0.45,
 	"env_deep_anchor": 0.9, "env_deep_chest": 0.7, "env_deep_jellyfish": 0.7, "env_deep_kelp": 0.9}
@@ -119,6 +119,12 @@ static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var model := sprite(kind, SPRITE_SIZE[kind], BaseMaterial3D.BILLBOARD_ENABLED)
 	model.name = "Model"
+	# Stitch yüzme kareleri varsa (fish_TÜR_swim_1..3) oyun sırayla gösterir
+	if ResourceLoader.exists(MODEL_DIR + "fish_%s_swim_1.png" % kind):
+		var frames: Array = []
+		for i in 3:
+			frames.append(load(MODEL_DIR + "fish_%s_swim_%d.png" % [kind, i + 1]))
+		model.set_meta("frames", frames)
 	root.add_child(model)
 	return root
 
@@ -131,6 +137,7 @@ static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	model.name = "Fisher"
 	model.set_meta("idle", load(MODEL_DIR + "fisher_%s_idle.png" % kind))
 	model.set_meta("cast", load(MODEL_DIR + "fisher_%s_cast.png" % kind))
+	model.set_meta("cheer", load(MODEL_DIR + "fisher_%s_cheer.png" % kind))
 	root.add_child(model)
 	var ss: Vector2 = model.get_meta("sprite_size")
 	var tip := Marker3D.new()

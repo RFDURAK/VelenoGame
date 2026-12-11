@@ -17,6 +17,10 @@ static func box(color: Color, radius := 16, border := 3, lip := 7, gloss := true
 	var key := "%s|%d|%d|%d|%s" % [color.to_html(), radius, border, lip, gloss]
 	if _cache.has(key):
 		return _cache[key]
+	var stitch := _stitch_box(color, lip)
+	if stitch:
+		_cache[key] = stitch
+		return stitch
 	var w := maxi(64, radius * 2 + border * 2 + 8)
 	var h := w + lip
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
@@ -125,3 +129,49 @@ static func ring(size := 128) -> ImageTexture:
 	var tex := ImageTexture.create_from_image(img)
 	_cache[key] = tex
 	return tex
+
+
+## Stitch arayüz görselleri (art/ui): rengi en yakın Stitch düğmesine veya paneline eşler.
+## Düğme resmi küçültülüp 9 parçalı (StyleBoxTexture) kullanılır; köşeler bozulmadan her boya uyar.
+const UI_DIR := "res://art/ui/"
+
+static func _stitch_file(color: Color) -> String:
+	if color.s < 0.2:
+		return "ui_panel_paper" if color.v > 0.8 else "ui_btn_grey_disabled"
+	if color.h > 0.04 and color.h < 0.13 and color.v < 0.6:
+		return "ui_panel_wood"
+	if color.h < 0.04 or color.h > 0.9:
+		return "ui_btn_red"
+	if color.h < 0.17:
+		return "ui_btn_yellow" if color.h > 0.09 else "ui_btn_red"
+	if color.h < 0.45:
+		return "ui_btn_green"
+	return "ui_btn_blue"
+
+
+static func _stitch_box(color: Color, lip: int) -> StyleBoxTexture:
+	var file := _stitch_file(color)
+	var path := UI_DIR + file + ".png"
+	if not ResourceLoader.exists(path):
+		return null
+	var img := (load(path) as Texture2D).get_image()
+	img.decompress()
+	var panel := file.begins_with("ui_panel")
+	# panel: 96 px genişliğe, düğme: 40 px yüksekliğe indir (en küçük düğme 46 px)
+	var s := 96.0 / img.get_width() if panel else 40.0 / img.get_height()
+	img.resize(maxi(8, roundi(img.get_width() * s)), maxi(8, roundi(img.get_height() * s)), Image.INTERPOLATE_LANCZOS)
+	var sb := StyleBoxTexture.new()
+	sb.texture = ImageTexture.create_from_image(img)
+	var mx := 22.0 if panel else img.get_height() / 2.0
+	var my := 22.0 if panel else img.get_height() * 0.45
+	sb.texture_margin_left = mx
+	sb.texture_margin_right = mx
+	sb.texture_margin_top = my
+	sb.texture_margin_bottom = my
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4 + lip
+	if lip <= 3 and not panel:   # basılı hali biraz koyu
+		sb.modulate_color = Color(0.85, 0.85, 0.85)
+	return sb

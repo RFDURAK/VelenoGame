@@ -83,21 +83,21 @@ const HARBOR := ["env_harbor_boat", "env_harbor_buoy", "env_harbor_crate", "env_
 const ROCKY := ["env_rocky_lighthouse", "env_rocky_mussels", "env_rocky_rocks", "env_rocky_urchin", "env_rock_2", "env_seaweed_2"]
 const DEEP := ["env_deep_anchor", "env_deep_chest", "env_deep_jellyfish", "env_deep_kelp", "env_coral_3"]
 const LEVELS := [
-	{"title": "Sinop Kıyısı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0, "decor": BEACH,
+	{"title": "Sinop Kıyısı", "map": Vector2(0.9, 0.15), "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.25, 0.38), "speed": 1.0, "decor": BEACH,
 	 "fish": {"hamsi": "hamsi", "istavrit": "istavrit", "yengec": "yengec", "ucan": "ucan"}},
-	{"title": "Galata Köprüsü", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.05, "decor": HARBOR,
+	{"title": "Galata Köprüsü", "map": Vector2(0.5, 0.21), "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.22, 0.32), "speed": 1.05, "decor": HARBOR,
 	 "fish": {"hamsi": "kefal", "istavrit": "istavrit", "yengec": "karagoz", "ucan": "zargana"}},
-	{"title": "Rumeli Kavağı", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.06, 0.2, 0.3), "speed": 1.1, "decor": ROCKY,
+	{"title": "Rumeli Kavağı", "map": Vector2(0.62, 0.12), "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.06, 0.2, 0.3), "speed": 1.1, "decor": ROCKY,
 	 "fish": {"hamsi": "mezgit", "istavrit": "lufer", "yengec": "iskorpit", "ucan": "zargana"}},
-	{"title": "Çanakkale Boğazı", "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.24, 0.36), "speed": 1.15, "decor": BEACH,
+	{"title": "Çanakkale Boğazı", "map": Vector2(0.12, 0.31), "seabed": "tex_seabed.jpg", "channel": "tex_channel_beach.jpg", "bg": Color(0.06, 0.24, 0.36), "speed": 1.15, "decor": BEACH,
 	 "fish": {"hamsi": "barbunya", "istavrit": "palamut", "yengec": "kalkan", "ucan": "ucan"}},
-	{"title": "Cunda Adası", "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.24, 0.34), "speed": 1.2, "decor": HARBOR,
+	{"title": "Cunda Adası", "map": Vector2(0.16, 0.45), "seabed": "tex_seabed_harbor.jpg", "channel": "tex_channel_harbor.jpg", "bg": Color(0.07, 0.24, 0.34), "speed": 1.2, "decor": HARBOR,
 	 "fish": {"hamsi": "cipura", "istavrit": "kalamar", "yengec": "murekkep", "ucan": "zargana"}},
-	{"title": "Bodrum", "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.05, 0.22, 0.34), "speed": 1.25, "decor": ROCKY,
+	{"title": "Bodrum", "map": Vector2(0.3, 0.71), "seabed": "tex_seabed_rocky.jpg", "channel": "tex_channel_rocky.jpg", "bg": Color(0.05, 0.22, 0.34), "speed": 1.25, "decor": ROCKY,
 	 "fish": {"hamsi": "karagoz", "istavrit": "levrek", "yengec": "ahtapot", "ucan": "ucan"}},
-	{"title": "Kaş", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.08, 0.2), "speed": 1.3, "decor": DEEP,
+	{"title": "Kaş", "map": Vector2(0.6, 0.83), "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.08, 0.2), "speed": 1.3, "decor": DEEP,
 	 "fish": {"hamsi": "denizanasi", "istavrit": "kalamar", "yengec": "lahos", "ucan": "orfoz"}},
-	{"title": "Antalya Körfezi", "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.06, 0.16), "speed": 1.35, "decor": DEEP,
+	{"title": "Antalya Körfezi", "map": Vector2(0.86, 0.76), "seabed": "tex_seabed_deep.jpg", "channel": "tex_channel_deep.jpg", "bg": Color(0.03, 0.06, 0.16), "speed": 1.35, "decor": DEEP,
 	 "fish": {"hamsi": "trakonya", "istavrit": "balon", "yengec": "vatoz", "ucan": "muren"}},
 ]
 
