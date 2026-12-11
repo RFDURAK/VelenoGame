@@ -71,6 +71,16 @@ func set_music(menu: bool) -> void:
 		music_player.play()
 
 
+## Tüm sesleri durdurup akışları bırakır (oyundan çıkarken)
+func stop_all() -> void:
+	for c in get_children():
+		if c is AudioStreamPlayer:
+			(c as AudioStreamPlayer).stop()
+			(c as AudioStreamPlayer).stream = null
+	game_music = null
+	menu_music = null
+
+
 func set_muted(value: bool) -> void:
 	muted = value
 	if muted:

@@ -33,6 +33,8 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if kind == "":
+		return
 	var path: String = DIR + ALIAS.get(kind, kind) + ".png"
 	if not ResourceLoader.exists(path):
 		push_warning("Stitch ikonu yok: " + path)

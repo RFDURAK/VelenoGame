@@ -2796,7 +2796,7 @@ func end_game(won: bool) -> void:
 	if is_demo:
 		print("DEMO_RESULT %s lives=%d gold=%d wave=%d towers=%d caught=%d" % ["won" if won else "lost", lives, gold, next_wave, towers.size(), caught_count])
 		if not take_shots:
-			get_tree().quit()
+			_quit()
 		else:
 			await get_tree().create_timer(1.8).timeout
 			_take_shot("end", true)
@@ -2875,4 +2875,13 @@ func _take_shot(shot_name: String, quit_after: bool) -> void:
 			i += 8000
 		print("SHOT_END ", shot_name)
 	if quit_after:
-		get_tree().quit()
+		_quit()
+
+
+## Çıkmadan önce sesleri durdurur; çalan ogg akışları çıkışta "kaynak hâlâ kullanımda" hatası vermesin
+func _quit() -> void:
+	if audio and audio.has_method("stop_all"):
+		audio.stop_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().quit()
