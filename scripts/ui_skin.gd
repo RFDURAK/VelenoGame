@@ -182,8 +182,10 @@ class StitchBox extends StyleBox:
 	func _draw(ci: RID, rect: Rect2) -> void:
 		var sz := tex.get_size()
 		var um := Vector2(minf(ui_margin.x, rect.size.x / 2.0), minf(ui_margin.y, rect.size.y / 2.0))
-		var sx := [0.0, src_margin.x, sz.x - src_margin.x, sz.x]
-		var sy := [0.0, src_margin.y, sz.y - src_margin.y, sz.y]
+		# orta parça için köşenin hemen yanındaki ince şerit: kenarın ortasındaki süsler (kurdele vb.) uzamasın
+		var sx := [0.0, src_margin.x, src_margin.x + 2.0, sz.x - src_margin.x, sz.x]
+		var sy := [0.0, src_margin.y, src_margin.y + 2.0, sz.y - src_margin.y, sz.y]
+		var si := [0, 1, 3]   # kaynak: sol/üst, ince orta şerit, sağ/alt
 		var dx := [rect.position.x, rect.position.x + um.x, rect.end.x - um.x, rect.end.x]
 		var dy := [rect.position.y, rect.position.y + um.y, rect.end.y - um.y, rect.end.y]
 		for j in 3:
@@ -191,4 +193,10 @@ class StitchBox extends StyleBox:
 				var d := Rect2(dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j])
 				if d.size.x <= 0.0 or d.size.y <= 0.0:
 					continue
-				RenderingServer.canvas_item_add_texture_rect_region(ci, d, tex.get_rid(), Rect2(sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j]), tint)
+				var a: int = si[i]
+				var b: int = si[j]
+				var ae: int = a + 1 if i != 1 else 2
+				var be: int = b + 1 if j != 1 else 2
+				if i == 2: ae = 4
+				if j == 2: be = 4
+				RenderingServer.canvas_item_add_texture_rect_region(ci, d, tex.get_rid(), Rect2(sx[a], sy[b], sx[ae] - sx[a], sy[be] - sy[b]), tint)

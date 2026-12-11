@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://r8ss6vvpkhcg"
-path="res://.godot/imported/fish_lufer_swim_3.png-bc6552b5cec2584a7735f8bcddcd97d9.ctex"
+uid="uid://yxlbaahe7ir2"
+path="res://.godot/imported/map.png-c664c8c7a3b32151eadcd7ba82a1782f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fish_lufer_swim_3.png"
-dest_files=["res://.godot/imported/fish_lufer_swim_3.png-bc6552b5cec2584a7735f8bcddcd97d9.ctex"]
+source_file="res://art/icons/map.png"
+dest_files=["res://.godot/imported/map.png-c664c8c7a3b32151eadcd7ba82a1782f.ctex"]
 
 [params]
 

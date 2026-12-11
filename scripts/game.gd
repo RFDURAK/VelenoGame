@@ -1821,7 +1821,7 @@ func show_bag() -> void:
 				if profile.upgrade_tower(t):
 					audio.play("coin", -4.0, 1.2)
 					_refresh_menu()
-					show_bag(), "res://models/fisher_%s_%s.png" % [t, "t2" if lv >= 5 else "idle"])
+					show_bag(), "res://models/fisher_%s_idle.png" % t)
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
@@ -2074,7 +2074,7 @@ func _on_build(kind: String) -> void:
 
 func build(kind: String, spot: int) -> void:
 	var cost: int = Cfg.TOWERS[kind]["cost"]
-	if gold < cost or spot_towers[spot] != null:
+	if spot >= spot_towers.size() or gold < cost or spot_towers[spot] != null:   # arenalarda nokta sayısı değişir
 		return
 	gold -= cost
 	var t := Tower.new(kind, spot, spot_positions[spot])
@@ -2084,8 +2084,6 @@ func build(kind: String, spot: int) -> void:
 	actors.add_child(t.node)
 	t.fisher = t.node.get_node("Fisher") as Node3D
 	t.tip = t.fisher.find_child("RodTip", true, false) as Node3D
-	if profile.tower_level(kind) >= 5:   # 5. seviyeden sonra yeni görünüş (Stitch t2)
-		t.fisher.set_meta("idle", load("res://models/fisher_%s_t2.png" % kind))
 	t.seed = randf_range(0.0, 10.0)
 	towers.append(t)
 	spot_towers[spot] = t
@@ -2527,7 +2525,7 @@ func _sync_visuals(dt: float) -> void:
 			c.model.rotation.y = lerp_angle(c.model.rotation.y, _yaw(c.dir), minf(1.0, dt * 10.0))
 			var spr := c.model.get_node_or_null("Sprite") as Sprite3D
 			if spr and absf(c.dir.x) > 0.05:   # Stitch balıkları sola bakar
-				spr.flip_h = c.dir.x > 0.0
+				spr.flip_h = c.dir.x < 0.0   # V8 balık resimleri sağa bakar
 			if c.model.has_meta("frames"):   # yüzme animasyonu
 				var fr: Array = c.model.get_meta("frames")
 				var ftex: Texture2D = fr[int(clock * 9.0 + c.wiggle_seed) % fr.size()]
@@ -2559,7 +2557,7 @@ func _sync_visuals(dt: float) -> void:
 			lean = 0.35 * sin(k * PI * 2.0) if k < 0.5 else -0.25 * sin((k - 0.5) * PI * 2.0)
 		# atış pozu (Stitch "cast" resmi), boyu bekleme resmiyle aynı kalsın
 		var spr := t.fisher.get_node("Sprite") as Sprite3D
-		var pose: Texture2D = t.fisher.get_meta("cheer" if t.cheer_t > 0.0 else ("cast" if t.cast_t > 0.0 else "idle"))
+		var pose: Texture2D = t.fisher.get_meta("cast" if t.cast_t > 0.0 else "idle")
 		if spr.texture != pose:
 			spr.texture = pose
 			spr.pixel_size = t.fisher.get_meta("sprite_size").y / pose.get_height()

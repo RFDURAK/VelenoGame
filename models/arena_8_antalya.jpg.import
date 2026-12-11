@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bt2ntxut3l26a"
-path="res://.godot/imported/fisher_net_cheer.png-ab5c38d3df10550f3f5b2738e7665514.ctex"
+uid="uid://4jxoy0bau4n8"
+path="res://.godot/imported/arena_8_antalya.jpg-96aa2ffbad2e337e6a27c3ff5fe81268.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fisher_net_cheer.png"
-dest_files=["res://.godot/imported/fisher_net_cheer.png-ab5c38d3df10550f3f5b2738e7665514.ctex"]
+source_file="res://models/arena_8_antalya.jpg"
+dest_files=["res://.godot/imported/arena_8_antalya.jpg-96aa2ffbad2e337e6a27c3ff5fe81268.ctex"]
 
 [params]
 

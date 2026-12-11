@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://oumohuaplmu1"
-path="res://.godot/imported/fisher_surf_cheer.png-4db903db4644253e6a48dc0bb0004a8e.ctex"
+uid="uid://crhsj4midn5ig"
+path="res://.godot/imported/arena_5_cunda.jpg-2473742dd57131d0bc3745e12ac83f48.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fisher_surf_cheer.png"
-dest_files=["res://.godot/imported/fisher_surf_cheer.png-4db903db4644253e6a48dc0bb0004a8e.ctex"]
+source_file="res://models/arena_5_cunda.jpg"
+dest_files=["res://.godot/imported/arena_5_cunda.jpg-2473742dd57131d0bc3745e12ac83f48.ctex"]
 
 [params]
 

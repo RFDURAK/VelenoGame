@@ -115,7 +115,7 @@ static func _sized(file: String, key := "") -> Node3D:
 	return sprite(file, SPRITE_SIZE[key if key != "" else file])
 
 
-## Canlı: yukarıdan bakan kamerada ince görünmesin diye tam karşıya döner. Balık resimleri sola bakar.
+## Canlı: yukarıdan bakan kamerada ince görünmesin diye tam karşıya döner. Balık resimleri sağa bakar.
 static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var model := sprite(kind, SPRITE_SIZE[kind], BaseMaterial3D.BILLBOARD_ENABLED)
@@ -138,7 +138,6 @@ static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	model.name = "Fisher"
 	model.set_meta("idle", load(MODEL_DIR + "fisher_%s_idle.png" % kind))
 	model.set_meta("cast", load(MODEL_DIR + "fisher_%s_cast.png" % kind))
-	model.set_meta("cheer", load(MODEL_DIR + "fisher_%s_cheer.png" % kind))
 	root.add_child(model)
 	var ss: Vector2 = model.get_meta("sprite_size")
 	var tip := Marker3D.new()

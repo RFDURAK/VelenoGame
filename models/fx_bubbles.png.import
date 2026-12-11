@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://1g48awugq4q3"
-path="res://.godot/imported/fisher_spin_cheer.png-520db79bc289180e14f05c44cf86f345.ctex"
+uid="uid://bhdwapo76q060"
+path="res://.godot/imported/fx_bubbles.png-314c466cc0fe195f56094dc71f74d3cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fisher_spin_cheer.png"
-dest_files=["res://.godot/imported/fisher_spin_cheer.png-520db79bc289180e14f05c44cf86f345.ctex"]
+source_file="res://models/fx_bubbles.png"
+dest_files=["res://.godot/imported/fx_bubbles.png-314c466cc0fe195f56094dc71f74d3cc.ctex"]
 
 [params]
 

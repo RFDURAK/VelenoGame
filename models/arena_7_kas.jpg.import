@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dhqgaerosgm2f"
-path="res://.godot/imported/fisher_surf_t2.png-101e7ca8b1fb059dc7eacaa8d9bc84e0.ctex"
+uid="uid://b0xvu87sv1dcb"
+path="res://.godot/imported/arena_7_kas.jpg-45176d93b624ac5a3bbd733b69b84f93.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fisher_surf_t2.png"
-dest_files=["res://.godot/imported/fisher_surf_t2.png-101e7ca8b1fb059dc7eacaa8d9bc84e0.ctex"]
+source_file="res://models/arena_7_kas.jpg"
+dest_files=["res://.godot/imported/arena_7_kas.jpg-45176d93b624ac5a3bbd733b69b84f93.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://qmom0d1apujp"
-path="res://.godot/imported/fisher_aji_t2.png-52d149b128def20c6746837aa29bac98.ctex"
+uid="uid://v2oxhxm3rgm0"
+path="res://.godot/imported/arena_6_bodrum.jpg-372f50a65ceffd18df3e475f637eb940.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/fisher_aji_t2.png"
-dest_files=["res://.godot/imported/fisher_aji_t2.png-52d149b128def20c6746837aa29bac98.ctex"]
+source_file="res://models/arena_6_bodrum.jpg"
+dest_files=["res://.godot/imported/arena_6_bodrum.jpg-372f50a65ceffd18df3e475f637eb940.ctex"]
 
 [params]
 
