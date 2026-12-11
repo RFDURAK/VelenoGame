@@ -421,8 +421,8 @@ func _build_world() -> void:
 	add_child(Models.part(_plane(Vector2(40, 50)), Models.textured("tex_seabed.jpg", Color.WHITE, 0.25), Vector3(0, -0.02, -2)))
 
 	# kum koridor
-	var sand := Models.textured("tex_sand_path.jpg", Color.WHITE, 0.6)
-	var sand_edge := Models.textured("tex_sand_path.jpg", Color(0.62, 0.5, 0.36), 0.6)
+	var sand := Models.textured("tex_seabed.jpg", Color(0.3, 0.55, 0.85), 0.6)   # derin su kanalı (Stitch tex_channel gelene kadar)
+	var sand_edge := Models.textured("tex_seabed.jpg", Color(0.18, 0.4, 0.7), 0.6)
 	for i in range(PATH_POINTS.size() - 1):
 		var a := to3d(PATH_POINTS[i])
 		var b := to3d(PATH_POINTS[i + 1])
@@ -1394,12 +1394,12 @@ func _build_menu_root() -> void:
 	tabs.size = Vector2(398, 100)
 	tabs.add_theme_stylebox_override("panel", _box_style(C_DEEP, 0, 3, 0))
 	tab_root.add_child(tabs)
-	var specs := [["shop", "Mağaza", "shop"], ["home", "Oyna", "home"], ["bag", "Oltalar", "lure"]]
+	var specs := [["shop", "Mağaza", "shop"], ["home", "Oyna", "home"], ["bag", "Oltalar", "lure"], ["fish", "Balıklar", "fish"]]
 	for i in specs.size():
 		var spec: Array = specs[i]
 		var id: String = spec[0]
-		var b := _make_button(spec[1], C_SUNNY, Vector2(118, 74), func(): _on_tab(id), tabs, 13, spec[2])
-		b.position = Vector2(12 + i * 125, 8)
+		var b := _make_button(spec[1], C_SUNNY, Vector2(88, 74), func(): _on_tab(id), tabs, 13, spec[2])
+		b.position = Vector2(8 + i * 95, 8)
 		var content := b.get_meta("content") as BoxContainer
 		content.vertical = true
 		tab_buttons[id] = b
@@ -1411,6 +1411,8 @@ func _on_tab(id: String) -> void:
 			show_shop()
 		"bag":
 			show_bag()
+		"fish":
+			show_fish()
 		_:
 			show_menu()
 
@@ -1678,7 +1680,16 @@ func show_shop() -> void:
 
 func show_bag() -> void:
 	_set_tab("bag")
-	var box := _open_screen("Oltalar", 600, C_WOOD)
+	var box := _open_screen("Oltalar", 680, C_WOOD)
+	var bonus := profile.bonuses([])
+	for t in Cfg.TOWER_ORDER:
+		var td: Dictionary = Cfg.TOWERS[t]
+		var fish: Array = []
+		for k in Cfg.CREATURES.keys():
+			if int(Cfg.CATCH[t].get(k, 0)) > 0:
+				fish.append(Cfg.CREATURES[k]["title"])
+		_bag_row(box, "res://models/tower_%s.png" % t, Color.WHITE, "%s  (%d altın)%s" % [td["title"], int(td["cost"]), ("  +%%%d" % int(bonus[t])) if int(bonus[t]) > 0 else ""],
+			"Yem: %s. Menzil %d, atış %.1f sn. Tutar: %s" % [td["bait"], int(td["range"]), float(td["cooldown"]), ", ".join(fish)])
 	_text(box, "Sahte yemler (her turda otomatik)", 14, C_MUTED)
 	if profile.lures.is_empty():
 		_text(box, "Henüz sahte yemin yok. Mağazadan alabilirsin.", 13, Color(0.45, 0.5, 0.6))
@@ -1695,12 +1706,21 @@ func show_bag() -> void:
 			_bag_row(box, "worm", Color.WHITE, "%s  x%d" % [Cfg.LIVE_BAITS[id]["title"], profile.live_count(id)], Cfg.LIVE_BAITS[id]["desc"])
 	if not any:
 		_text(box, "Canlı yemin yok.", 13, Color(0.45, 0.5, 0.6))
-	_text(box, "Olta bonusların (sahte yemlerden)", 14, C_MUTED)
-	var b := profile.bonuses([])
-	var parts: Array = []
-	for t in Cfg.TOWER_ORDER:
-		parts.append("%s +%d" % [Cfg.TOWERS[t]["title"], int(b[t])])
-	_text(box, "  ".join(parts), 15, Color(0.95, 0.55, 0.1))
+
+
+## Keşfedilen balıklar: yakalananlar resmiyle, yakalanmayanlar kara gölge ve "???"
+func show_fish() -> void:
+	_set_tab("fish")
+	var box := _open_screen("Balıklar", 520, C_DEEP)
+	var found := 0
+	for k in Cfg.CREATURES.keys():
+		var n := int(profile.caught.get(k, 0))
+		if n > 0:
+			found += 1
+			_bag_row(box, "res://models/%s.png" % k, Color.WHITE, Cfg.CREATURES[k]["title"], "Yakalanan: %d  •  Ödül: %d altın" % [n, int(Cfg.CREATURES[k]["reward"])])
+		else:
+			_bag_row(box, "res://models/%s.png" % k, Color(0, 0, 0, 0.85), "???", "Henüz keşfedilmedi. Yakalayınca açılır.")
+	_text(box, "Keşfedilen: %d / %d" % [found, Cfg.CREATURES.size()], 14, C_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: String) -> void:
@@ -1714,10 +1734,19 @@ func _bag_row(box: Node, icon_kind: String, tint: Color, title: String, desc: St
 	box.add_child(row)
 	var h := HBoxContainer.new()
 	row.add_child(h)
-	var ic := UIIcon.new(icon_kind, 38)
-	ic.tint = tint
-	h.add_child(ic)
+	if icon_kind.begins_with("res://"):   # Stitch resmi (olta, balık)
+		var tr := TextureRect.new()
+		tr.texture = load(icon_kind)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(56, 64)
+		tr.modulate = tint
+		h.add_child(tr)
+	else:
+		var ic := UIIcon.new(icon_kind, 38)
+		h.add_child(ic)
 	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL   # yoksa yazılar harf harf alt alta kırılıyor
 	v.add_theme_constant_override("separation", -2)
 	h.add_child(v)
 	var tl := _text(v, title, 15, INK)
@@ -2217,6 +2246,7 @@ func _caught(c: Creature, t: Tower) -> void:
 	c.death_type = "caught"
 	c.death_to = t.pos
 	caught_count += 1
+	profile.caught[c.kind] = int(profile.caught.get(c.kind, 0)) + 1
 	gold += int(c.data["reward"])
 	_update_hud()
 	_float_text("Yakalandı! +%d" % int(c.data["reward"]), c.pos, COLOR_GOLD)

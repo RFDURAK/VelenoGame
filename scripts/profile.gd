@@ -11,6 +11,7 @@ var live: Dictionary = {}      # canlı yem id -> adet
 var daily_last := ""           # son ödül alınan gün (YYYY-MM-DD)
 var daily_streak := 0          # art arda kaç gün alındı
 var best_stars := 0
+var caught: Dictionary = {}    # canlı id -> toplam yakalanan (keşfedilen balıklar)
 
 
 func load_data() -> void:
@@ -30,6 +31,9 @@ func load_data() -> void:
 	daily_last = str(data.get("daily_last", ""))
 	daily_streak = int(data.get("daily_streak", 0))
 	best_stars = int(data.get("best_stars", 0))
+	caught = data.get("caught", {})
+	for k in caught.keys():
+		caught[k] = int(caught[k])
 
 
 func save() -> void:
@@ -38,7 +42,7 @@ func save() -> void:
 		return
 	f.store_string(JSON.stringify({
 		"diamonds": diamonds, "lures": lures, "live": live,
-		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars,
+		"daily_last": daily_last, "daily_streak": daily_streak, "best_stars": best_stars, "caught": caught,
 	}))
 
 
