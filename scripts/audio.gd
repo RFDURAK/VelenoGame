@@ -14,6 +14,8 @@ var next_player := 0
 var ambient_player: AudioStreamPlayer
 var music_player: AudioStreamPlayer
 var muted := false
+var game_music: AudioStream
+var menu_music: AudioStream
 
 
 func _ready() -> void:
@@ -40,8 +42,13 @@ func _ready() -> void:
 	music_player = AudioStreamPlayer.new()
 	var mus: AudioStream = _custom("music")
 	music_player.stream = mus if mus else _to_stream(_music(), true)
-	music_player.volume_db = -12.0
+	music_player.volume_db = -16.0
 	add_child(music_player)
+	game_music = music_player.stream
+	menu_music = _custom("music_menu")
+	for s in [game_music, menu_music]:
+		if s is AudioStreamOggVorbis:
+			s.loop = true   # CC0 müzik döngüleri kesintisiz tekrar etsin
 
 
 func start_loops() -> void:
@@ -50,6 +57,17 @@ func start_loops() -> void:
 	if not ambient_player.playing:
 		ambient_player.play()
 	if not music_player.playing:
+		music_player.play()
+
+
+## Menüde sakin menü müziği, oyunda oyun müziği
+func set_music(menu: bool) -> void:
+	var s: AudioStream = menu_music if menu and menu_music else game_music
+	if music_player.stream != s:
+		music_player.stream = s
+		if not muted:
+			music_player.play()
+	elif not muted and not music_player.playing:
 		music_player.play()
 
 

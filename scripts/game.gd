@@ -367,6 +367,7 @@ func start_round(live_ids: Array) -> void:
 	tab_root.visible = false
 	emote_tray.visible = false
 	_set_view(false)
+	audio.set_music(false)
 	audio.start_loops()
 	_refresh_panel()
 	_update_hud()
@@ -1604,6 +1605,7 @@ func _row(parent: Node, title: String, desc: String, button_text: String, enable
 
 func show_menu() -> void:
 	state = "menu"
+	audio.set_music(true)
 	hud_root.visible = false
 	_close_screen()
 	_clear_round()
