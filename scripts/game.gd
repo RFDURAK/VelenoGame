@@ -1308,17 +1308,17 @@ func _build_menu_root() -> void:
 	menu_root.add_child(header)
 	var badge := Panel.new()
 	badge.position = Vector2(10, 12)
-	badge.size = Vector2(140, 40)
+	badge.size = Vector2(186, 40)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel", UISkin.box(C_WOOD, 20, 3, 4))
 	menu_root.add_child(badge)
 	var brand_ic := UIIcon.new("wave", 28)
 	brand_ic.position = Vector2(8, 3)
 	badge.add_child(brand_ic)
-	var name_l := _make_label(20, HORIZONTAL_ALIGNMENT_LEFT)
-	name_l.text = "VELENO"
+	var name_l := _make_label(18, HORIZONTAL_ALIGNMENT_LEFT)
+	name_l.text = "FISH DEFENCE"
 	name_l.position = Vector2(42, 0)
-	name_l.size = Vector2(94, 32)
+	name_l.size = Vector2(140, 32)
 	badge.add_child(name_l)
 
 	diamond_label = _pill(menu_root, "diamond", Vector2(252, 12), 130, C_PAPER)
