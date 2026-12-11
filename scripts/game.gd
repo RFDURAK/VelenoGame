@@ -197,6 +197,8 @@ var path_total := 0.0
 
 var spot_towers: Array = []   # her inşa noktası için Tower ya da null
 var spot_nodes: Array = []    # her inşa noktasının halkası (boşken görünür)
+var arena_mode := false       # Stitch arenası: oltacı kıyıda boş bir yere serbest kurulur
+var arena_img: Image          # arena resmi; dokunulan yer su mu diye bakılır
 var spot_pillars: Array = []  # her inşa noktasının sütunu (Stitch olta resmi kendi sütunuyla gelir)
 var towers: Array = []
 var creatures: Array = []
@@ -340,7 +342,7 @@ func _clear_round() -> void:
 	spot_towers = []
 	for i in spot_positions.size():
 		spot_towers.append(null)
-		(spot_nodes[i] as Node3D).visible = true
+		(spot_nodes[i] as Node3D).visible = not arena_mode
 	towers = []
 	creatures = []
 	baits = []
@@ -660,6 +662,12 @@ func _build_level() -> void:
 	add_child(level_root)
 	var lv: Dictionary = Cfg.LEVELS[profile.level]
 	world_env.background_color = lv["bg"]
+	arena_mode = lv.has("arena")
+	arena_img = null
+	if arena_mode:
+		arena_img = (load("res://models/" + lv["arena"]) as Texture2D).get_image()
+		if arena_img.is_compressed():
+			arena_img.decompress()
 	_setup_path(lv)
 	# Stitch arenası varsa: tek parça resim (nehir, kıyı, tapınak, kapı, platformlar resimde)
 	var arena := lv.has("arena")
@@ -667,8 +675,6 @@ func _build_level() -> void:
 	gate_node.visible = not arena
 	water_node.visible = not arena
 	gate_node.position = to3d(path_points[path_points.size() - 1]) + Vector3(0, 0, 0.3)
-	for p in spot_pillars:
-		p.visible = not arena
 	if arena:
 		var r: Rect2 = lv["arena_rect"]
 		var ground := _strip(lv["arena"], r.size / PX)
@@ -714,7 +720,9 @@ func _setup_path(lv: Dictionary) -> void:
 		var px: Vector2 = lv["arena_px"]
 		# olta sütun yüksekliğinde durur; eğik kamerada yukarı kayar, resimdeki platforma otursun diye aşağı al
 		var lift := Vector2(0, PILLAR_TOP * 0.5 / 0.866 * PX)
-		path_points = lv["path_px"].map(func(p): return r.position + p / px * r.size)
+		# balık su yüzünün altında, gövdesinin ortası ~0.9 birim yüksekte çizilir; eğik kamerada yukarı kayar, resimdeki suyun ortasında görünsün diye aşağı al
+		var swim_lift := Vector2(0, (SWIM_Y + 0.4) * 0.5 / 0.866 * PX)
+		path_points = lv["path_px"].map(func(p): return r.position + p / px * r.size + swim_lift)
 		spot_positions = lv["spots_px"].map(func(p): return r.position + p / px * r.size + lift)
 	seg_lengths = []
 	path_total = 0.0
@@ -727,20 +735,56 @@ func _setup_path(lv: Dictionary) -> void:
 	spot_pillars = []
 	spot_nodes = []
 	spot_towers = []
-	for i in spot_positions.size():
-		var sp: Vector2 = spot_positions[i]
-		var pillar := Models.make_pillar(PILLAR_TOP)
-		pillar.position = to3d(sp)
-		spot_pillars.append(pillar)
-		add_child(pillar)
-		var marker := Node3D.new()
-		marker.position = to3d(sp, PILLAR_TOP + 0.02)
-		var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
-		ring.name = "Ring"
-		marker.add_child(ring)
-		add_child(marker)
-		spot_nodes.append(marker)
-		spot_towers.append(null)
+	var pts: Array = spot_positions
+	spot_positions = []
+	for sp in pts:
+		_add_spot(sp)
+
+
+## Yeni inşa noktası (sütun + halka); dizinini döndürür
+func _add_spot(sp: Vector2) -> int:
+	var pillar := Models.make_pillar(PILLAR_TOP)
+	pillar.position = to3d(sp)
+	pillar.visible = not arena_mode
+	spot_pillars.append(pillar)
+	add_child(pillar)
+	var marker := Node3D.new()
+	marker.position = to3d(sp, PILLAR_TOP + 0.02)
+	var ring := Models.flat("fx_build_spot.png", 0.8, Color(1, 1, 1, 0.75))
+	ring.name = "Ring"
+	marker.add_child(ring)
+	add_child(marker)
+	spot_nodes.append(marker)
+	spot_positions.append(sp)
+	spot_towers.append(null)
+	return spot_positions.size() - 1
+
+
+## Arenada oltacı kurulabilir mi: resimde su değil, nehir çizgisinden ve diğer oltacılardan uzak
+func _can_place(p: Vector2) -> bool:
+	if arena_img == null:
+		return false
+	var lv: Dictionary = Cfg.LEVELS[profile.level]
+	var r: Rect2 = lv["arena_rect"]
+	var q: Vector2 = (p - r.position) / r.size * Vector2(arena_img.get_size())
+	if q.x < 4 or q.y < 4 or q.x > arena_img.get_width() - 5 or q.y > arena_img.get_height() - 5:
+		return false
+	for o in [Vector2.ZERO, Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]:
+		var c := arena_img.get_pixelv(Vector2i(q + o))
+		if c.b - c.r > 0.2 and c.b > 0.45:   # turkuaz/mavi su
+			return false
+	for i in seg_lengths.size():
+		if Geometry2D.get_closest_point_to_segment(p, path_points[i], path_points[i + 1]).distance_to(p) < 24.0:
+			return false
+	for t in towers:
+		if t.pos.distance_to(p + _spot_lift()) < 30.0:
+			return false
+	return true
+
+
+## Olta sütun yüksekliğinde durur; eğik kamerada yukarı kayar, ayakları dokunulan yere otursun diye aşağı al
+func _spot_lift() -> Vector2:
+	return Vector2(0, PILLAR_TOP * 0.5 / 0.866 * PX)
 
 
 func sample_path(d: float) -> Array:
@@ -1164,7 +1208,7 @@ func _refresh_panel() -> void:
 			_clear_selection()
 			_refresh_panel(), null, 17)
 	else:
-		hint_label.text = "Boş bir sütuna dokunup olta kur"
+		hint_label.text = "Kıyıda boş bir yere dokunup olta kur" if arena_mode else "Boş bir sütuna dokunup olta kur"
 		lightning_btn = _make_button("Girdap", C_TURQ, Vector2(120, 66), func():
 			_clear_selection()
 			armed = "lightning"
@@ -1276,6 +1320,8 @@ func show_toast(text: String) -> void:
 
 func _update_selection_visuals() -> void:
 	for i in spot_nodes.size():
+		if arena_mode:   # serbest kurulumda yalnızca seçilen yer halkayla görünür
+			(spot_nodes[i] as Node3D).visible = i == selected_spot and spot_towers[i] == null
 		var ring := (spot_nodes[i] as Node3D).get_node("Ring") as MeshInstance3D
 		var m := ring.material_override as StandardMaterial3D
 		m.albedo_color = Color(1, 0.9, 0.2, 1) if i == selected_spot else Color(1, 1, 1, 0.75)
@@ -2165,6 +2211,16 @@ func _unhandled_input(event: InputEvent) -> void:
 					break
 			if selected_spot >= 0:
 				break
+	if arena_mode and selected_tower == null and selected_spot < 0 and in_field:
+		if _can_place(p):
+			var g := p + _spot_lift()
+			for i in spot_positions.size():   # daha önce açılıp boş kalan yeri yeniden kullan
+				if spot_towers[i] == null and spot_positions[i].distance_to(g) < 4.0:
+					selected_spot = i
+			if selected_spot < 0:
+				selected_spot = _add_spot(g)
+		else:
+			show_toast("Buraya olta kurulamaz, kıyıda boş bir yer seç")
 	if selected_tower != null or selected_spot >= 0:
 		audio.play("click", -8.0)
 	_refresh_panel()
