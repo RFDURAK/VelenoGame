@@ -192,6 +192,7 @@ var path_total := 0.0
 
 var spot_towers: Array = []   # her inşa noktası için Tower ya da null
 var spot_nodes: Array = []    # her inşa noktasının halkası (boşken görünür)
+var spot_pillars: Array = []  # her inşa noktasının sütunu (Stitch olta resmi kendi sütunuyla gelir)
 var towers: Array = []
 var creatures: Array = []
 var baits: Array = []
@@ -449,6 +450,7 @@ func _build_world() -> void:
 		var sp: Vector2 = SPOT_POSITIONS[i]
 		var pillar := Models.make_pillar(PILLAR_TOP)
 		pillar.position = to3d(sp)
+		spot_pillars.append(pillar)
 		add_child(pillar)
 		_add_foam(to3d(sp, WATER_Y + 0.02), 0.95, i * 0.7)
 		var marker := Node3D.new()
@@ -1895,6 +1897,9 @@ func build(kind: String, spot: int) -> void:
 	actors.add_child(t.node)
 	t.fisher = t.node.get_node("Fisher") as Node3D
 	t.tip = t.fisher.find_child("RodTip", true, false) as Node3D
+	if t.fisher.has_meta("sprite_size"):   # Stitch resmi: sütun resmin içinde
+		t.node.position.y = 0.0
+		(spot_pillars[spot] as Node3D).visible = false
 	t.seed = randf_range(0.0, 10.0)
 	towers.append(t)
 	spot_towers[spot] = t
@@ -1912,6 +1917,7 @@ func _sell(t: Tower) -> void:
 	gold += int(float(t.data["cost"]) * Cfg.SELL_REFUND_RATE)
 	spot_towers[t.spot] = null
 	(spot_nodes[t.spot] as Node3D).visible = true
+	(spot_pillars[t.spot] as Node3D).visible = true
 	towers.erase(t)
 	var remaining: Array = []
 	for b in baits:
@@ -2313,6 +2319,9 @@ func _sync_visuals(dt: float) -> void:
 			c.model.rotation.y += dt * 14.0
 		if not c.dying:
 			c.model.rotation.y = lerp_angle(c.model.rotation.y, _yaw(c.dir), minf(1.0, dt * 10.0))
+			var spr := c.model.get_node_or_null("Sprite") as Sprite3D
+			if spr and absf(c.dir.x) > 0.05:   # Stitch balıkları sola bakar
+				spr.flip_h = c.dir.x > 0.0
 		if c.kind == "yengec":
 			c.model.rotation.z = sin(clock * 9.0 + c.wiggle_seed) * 0.08
 		elif c.stun_timer <= 0.0:
@@ -2336,9 +2345,10 @@ func _sync_visuals(dt: float) -> void:
 		if t.cast_t > 0.0:
 			var k: float = 1.0 - t.cast_t / 0.35
 			lean = 0.35 * sin(k * PI * 2.0) if k < 0.5 else -0.25 * sin((k - 0.5) * PI * 2.0)
-		t.fisher.rotation.x = lean
+		var is_sprite: bool = t.fisher.has_meta("sprite_size")   # Stitch resmi sütunuyla tek parça: eğilmez, zıplamaz
+		t.fisher.rotation.x = 0.0 if is_sprite else lean
 		var cheer_h := 0.0
-		if t.cheer_t > 0.0:
+		if t.cheer_t > 0.0 and not is_sprite:
 			cheer_h = absf(sin((0.6 - t.cheer_t) / 0.6 * PI * 2.0)) * 0.35
 		t.fisher.position.y = cheer_h
 		var breathe := 1.0 + 0.025 * sin(clock * 3.0 + t.seed)

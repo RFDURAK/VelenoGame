@@ -129,14 +129,38 @@ static func torus(inner: float, outer: float) -> TorusMesh:
 	return t
 
 
-## Özel model varsa onu yükler (yoksa null)
+## Özel model varsa onu yükler (yoksa null). Önce .glb, sonra Stitch resmi (.png) aranır.
 static func custom(model_name: String) -> Node3D:
 	var path := MODEL_DIR + model_name + ".glb"
 	if ResourceLoader.exists(path):
 		var scene: PackedScene = load(path)
 		if scene:
 			return scene.instantiate() as Node3D
+	var png := MODEL_DIR + model_name + ".png"
+	if ResourceLoader.exists(png):
+		return _sprite(load(png), SPRITE_SIZE.get(model_name, 3.0))
 	return null
+
+
+## Stitch resimlerinin oyundaki boyu (uzun kenar, birim). Olta resimleri kendi sütunuyla gelir.
+const SPRITE_SIZE := {"hamsi": 0.55, "istavrit": 0.65, "ucan": 0.7, "yengec": 0.75,
+	"god": 2.5, "temple": 4.6, "pillar": 1.15}
+
+## 2.5D: resmi tabanı y=0'da, kameraya dönük (yalnız Y ekseninde) duran bir kart yapar.
+static func _sprite(tex: Texture2D, size: float) -> Node3D:
+	var n := Node3D.new()
+	var s := Sprite3D.new()
+	s.name = "Sprite"
+	s.texture = tex
+	s.pixel_size = size / maxf(tex.get_width(), tex.get_height())
+	s.position.y = tex.get_height() * s.pixel_size / 2.0
+	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.shaded = false
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	n.add_child(s)
+	n.set_meta("sprite_size", Vector2(tex.get_width(), tex.get_height()) * s.pixel_size)
+	return n
 
 
 # MARK: Canlılar (model -Z yönüne bakar)
@@ -154,6 +178,8 @@ static func make_creature(kind: String, data: Dictionary) -> Node3D:
 				model = _fish(data["color"], 0.36, "istavrit")
 			_:
 				model = _fish(data["color"], 0.3, "hamsi")
+	if model.has_node("Sprite"):   # yukarıdan bakan kamerada ince görünmesin diye tam karşıya döner
+		(model.get_node("Sprite") as Sprite3D).billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	model.name = "Model"
 	root.add_child(model)
 	return root
@@ -230,6 +256,8 @@ static func make_tower(kind: String, data: Dictionary) -> Node3D:
 			var tip := Marker3D.new()
 			tip.name = "RodTip"
 			tip.position = Vector3(0, 1.6, -1.1)
+			if model.has_meta("sprite_size"):   # Stitch resmi: misina olta ucundan (resmin tepesi)
+				tip.position = Vector3(0, model.get_meta("sprite_size").y * 0.97, 0)
 			model.add_child(tip)
 		return root
 
@@ -330,6 +358,9 @@ static func make_god() -> Node3D:
 			var t := Marker3D.new()
 			t.name = "StaffTip"
 			t.position = Vector3(0.9, 3.4, 0)
+			if model.has_meta("sprite_size"):   # Stitch resmi: üç çatalın ucu (sağ üst; tanrı 180° dönük)
+				var ss: Vector2 = model.get_meta("sprite_size")
+				t.position = Vector3(-ss.x * 0.36, ss.y * 0.98, 0)
 			root.add_child(t)
 		return root
 
@@ -446,6 +477,8 @@ static func make_god() -> Node3D:
 static func make_temple() -> Node3D:
 	var model := custom("temple")
 	if model != null:
+		if model.has_node("Sprite"):   # tanrı tapınağın önünde dursun
+			model.get_node("Sprite").position.z = -1.2
 		return model
 	var n := Node3D.new()
 	var stone := mat(Color(0.66, 0.7, 0.78))
