@@ -120,11 +120,9 @@ static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var model := sprite(kind, SPRITE_SIZE[kind], BaseMaterial3D.BILLBOARD_ENABLED)
 	model.name = "Model"
-	# Stitch yüzme kareleri varsa (fish_TÜR_swim_1..3) oyun sırayla gösterir
-	if ResourceLoader.exists(MODEL_DIR + "fish_%s_swim_1.png" % kind):
-		var frames: Array = []
-		for i in 3:
-			frames.append(load(MODEL_DIR + "fish_%s_swim_%d.png" % [kind, i + 1]))
+	# Stitch animasyon kareleri (models/anim/TÜR_0..7, 1 saniyelik döngü) varsa oyun sırayla gösterir
+	var frames := anim_frames(kind)
+	if not frames.is_empty():
 		model.set_meta("frames", frames)
 	root.add_child(model)
 	return root
@@ -132,12 +130,38 @@ static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 
 ## Oltacı: tulumlu balıkçı ("Fisher"), atarken "cast" resmine geçer. Misina "RodTip"ten çıkar.
 ## Resimler sağa bakar; oyun hedefe göre aynalar.
+## Stitch animasyon kareleri (V9, tarayıcıda oynatılıp 8 kareye bölündü); yoksa boş
+static func anim_frames(name: String) -> Array:
+	var out: Array = []
+	if ResourceLoader.exists(MODEL_DIR + "anim/%s_0.png" % name):
+		for k in 8:
+			out.append(load(MODEL_DIR + "anim/%s_%d.png" % [name, k]))
+	return out
+
+
+## 1 saniyelik Stitch animasyonu arayüz resmi olarak (TextureRect için)
+static func anim_texture(name: String) -> AnimatedTexture:
+	var frames := anim_frames(name)
+	if frames.is_empty():
+		return null
+	var at := AnimatedTexture.new()
+	at.frames = frames.size()
+	at.speed_scale = 1.0
+	for k in frames.size():
+		at.set_frame_texture(k, frames[k])
+		at.set_frame_duration(k, 0.125)
+	return at
+
+
 static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	var model := sprite("fisher_%s_idle" % kind, SPRITE_SIZE["fisher"], BaseMaterial3D.BILLBOARD_FIXED_Y, true)
 	model.name = "Fisher"
 	model.set_meta("idle", load(MODEL_DIR + "fisher_%s_idle.png" % kind))
 	model.set_meta("cast", load(MODEL_DIR + "fisher_%s_cast.png" % kind))
+	var frames := anim_frames("fisher_" + kind)   # Stitch atış animasyonu: 0 bekleme, ortası atış
+	if not frames.is_empty():
+		model.set_meta("frames", frames)
 	root.add_child(model)
 	var ss: Vector2 = model.get_meta("sprite_size")
 	var tip := Marker3D.new()

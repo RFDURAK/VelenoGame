@@ -116,6 +116,7 @@ class Tower:
 	var fisher: Node3D
 	var tip: Node3D
 	var cast_t := 0.0        # atış hareketi
+	var anim_t := 0.0        # Stitch atış animasyonu (0.8 sn)
 	var cheer_t := 0.0       # yakalayınca sevinç zıplaması
 	var seed := 0.0
 
@@ -894,7 +895,7 @@ func _build_hud() -> void:
 	hp_box.position = Vector2(130, 8)
 	hp_box.size = Vector2(150, 42)
 	hp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hp_box.add_theme_stylebox_override("panel", UISkin.box(C_PAPER, 20, 3, 4))
+	hp_box.add_theme_stylebox_override("panel", UISkin.box(C_DEEP, 20, 3, 4))   # dalga kutusuyla aynı mavi Stitch düğmesi, yazı okunur
 	hud_root.add_child(hp_box)
 	var hp_ic := UIIcon.new("heart", 26)
 	hp_ic.position = Vector2(6, 4)
@@ -903,12 +904,10 @@ func _build_hud() -> void:
 	hp_title.text = "Tapınak Canı"
 	hp_title.position = Vector2(36, 2)
 	hp_title.size = Vector2(70, 16)
-	_ink_text(hp_title)
 	hp_box.add_child(hp_title)
 	lives_label = _make_label(11, HORIZONTAL_ALIGNMENT_RIGHT)
 	lives_label.position = Vector2(96, 2)
 	lives_label.size = Vector2(46, 16)
-	_ink_text(lives_label)
 	lives_label.set_meta("pill", hp_box)
 	hp_box.add_child(lives_label)
 	var hp_bg := Panel.new()
@@ -1237,7 +1236,8 @@ func _wave_banner(n: int) -> void:
 	holder.pivot_offset = holder.size / 2.0
 	ui_root.add_child(holder)
 	var img := TextureRect.new()
-	img.texture = load("res://art/ui/fx_wave_banner.png")
+	var wave_anim := Models.anim_texture("fx_wave_banner")
+	img.texture = wave_anim if wave_anim else load("res://art/ui/fx_wave_banner.png")
 	img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	img.size = holder.size
@@ -2375,6 +2375,7 @@ func _update_towers(dt: float) -> void:
 		t.tip.position.x = absf(t.tip.position.x) * (1.0 if face_right else -1.0)
 		t.cooldown = float(t.data["cooldown"]) * (1.0 - 0.03 * (profile.tower_level(t.kind) - 1))
 		t.cast_t = 0.35
+		t.anim_t = 0.8
 		var tip: Vector3 = t.tip_position()
 		var b := Bait.new(t, best, to2d(tip), tip.y)
 		var r := 1.3 if t.kind == "jig" else 1.0
@@ -2528,7 +2529,7 @@ func _sync_visuals(dt: float) -> void:
 				spr.flip_h = c.dir.x < 0.0   # V8 balık resimleri sağa bakar
 			if c.model.has_meta("frames"):   # yüzme animasyonu
 				var fr: Array = c.model.get_meta("frames")
-				var ftex: Texture2D = fr[int(clock * 9.0 + c.wiggle_seed) % fr.size()]
+				var ftex: Texture2D = fr[int(clock * 8.0 + c.wiggle_seed) % fr.size()]
 				if spr and spr.texture != ftex:
 					spr.texture = ftex
 					spr.pixel_size = float(Models.SPRITE_SIZE[c.kind]) / maxf(ftex.get_width(), ftex.get_height())
@@ -2549,6 +2550,7 @@ func _sync_visuals(dt: float) -> void:
 		var pop: float = g * (1.0 + 0.3 * sin(g * PI)) if g < 1.0 else 1.0
 		t.node.scale = Vector3.ONE * maxf(0.05, pop) * TOWER_SCALE
 		t.cast_t = maxf(0.0, t.cast_t - dt)
+		t.anim_t = maxf(0.0, t.anim_t - dt)
 		t.cheer_t = maxf(0.0, t.cheer_t - dt)
 		# atış: geri yaslanıp öne savurma
 		var lean := 0.0
@@ -2558,6 +2560,9 @@ func _sync_visuals(dt: float) -> void:
 		# atış pozu (Stitch "cast" resmi), boyu bekleme resmiyle aynı kalsın
 		var spr := t.fisher.get_node("Sprite") as Sprite3D
 		var pose: Texture2D = t.fisher.get_meta("cast" if t.cast_t > 0.0 else "idle")
+		if t.fisher.has_meta("frames"):
+			var ff: Array = t.fisher.get_meta("frames")
+			pose = ff[clampi(int((1.0 - t.anim_t / 0.8) * ff.size()), 0, ff.size() - 1)] if t.anim_t > 0.0 else ff[0]
 		if spr.texture != pose:
 			spr.texture = pose
 			spr.pixel_size = t.fisher.get_meta("sprite_size").y / pose.get_height()
@@ -2704,6 +2709,9 @@ func _fade_sprite(file: String, pos: Vector3, duration: float) -> void:
 	fx.type = "fade"
 	fx.duration = duration
 	fx.node = Models.sprite(file, Models.SPRITE_SIZE[file], BaseMaterial3D.BILLBOARD_ENABLED)
+	var afr := Models.anim_frames(file)   # Stitch efekt animasyonu varsa süre boyunca oynar
+	if not afr.is_empty():
+		fx.node.set_meta("frames", afr)
 	fx.node.position = pos
 	actors.add_child(fx.node)
 	effects.append(fx)
@@ -2804,6 +2812,14 @@ func _update_effects(dt: float) -> void:
 				(fx.materials[0] as StandardMaterial3D).albedo_color.a = wk
 				fx.node.rotation.y = -fx.t * 9.0
 			"fade":
+				if fx.node.has_meta("frames"):
+					var efr: Array = fx.node.get_meta("frames")
+					var es := fx.node.get_node("Sprite") as Sprite3D
+					var etex: Texture2D = efr[clampi(int(k * efr.size()), 0, efr.size() - 1)]
+					if es.texture != etex:
+						var sz: float = es.pixel_size * maxf(es.texture.get_width(), es.texture.get_height())
+						es.texture = etex
+						es.pixel_size = sz / maxf(etex.get_width(), etex.get_height())
 				(fx.node.get_node("Sprite") as Sprite3D).modulate.a = 1.0 - k * k
 				fx.node.scale = Vector3.ONE * (0.7 + 0.5 * sqrt(k))
 			"glow":
