@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crdcdbcn7ujg"
-path="res://.godot/imported/fisher_lrf_7.png-a7eca2d291d7443685b430b8b289b2ce.ctex"
+uid="uid://c57bb8gmwa783"
+path="res://.godot/imported/god_shock.png-5e2dfffd482deaaabf1ac9e1994b7406.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/anim/fisher_lrf_7.png"
-dest_files=["res://.godot/imported/fisher_lrf_7.png-a7eca2d291d7443685b430b8b289b2ce.ctex"]
+source_file="res://models/god_shock.png"
+dest_files=["res://.godot/imported/god_shock.png-5e2dfffd482deaaabf1ac9e1994b7406.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

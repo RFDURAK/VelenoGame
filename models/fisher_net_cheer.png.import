@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvsqq6q1toscf"
-path="res://.godot/imported/fisher_aji_7.png-93f59922953bec0e7f3b77d264ee4c32.ctex"
+uid="uid://c52tmefb717e0"
+path="res://.godot/imported/fisher_net_cheer.png-ab5c38d3df10550f3f5b2738e7665514.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/anim/fisher_aji_7.png"
-dest_files=["res://.godot/imported/fisher_aji_7.png-93f59922953bec0e7f3b77d264ee4c32.ctex"]
+source_file="res://models/fisher_net_cheer.png"
+dest_files=["res://.godot/imported/fisher_net_cheer.png-ab5c38d3df10550f3f5b2738e7665514.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

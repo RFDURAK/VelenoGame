@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lfkl588xrr8j"
-path="res://.godot/imported/fisher_aji_4.png-17b1b3bfa155363e1c95d258c6cfee7f.ctex"
+uid="uid://0r460svfabj5"
+path="res://.godot/imported/fisher_spin_cheer.png-520db79bc289180e14f05c44cf86f345.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://models/anim/fisher_aji_4.png"
-dest_files=["res://.godot/imported/fisher_aji_4.png-17b1b3bfa155363e1c95d258c6cfee7f.ctex"]
+source_file="res://models/fisher_spin_cheer.png"
+dest_files=["res://.godot/imported/fisher_spin_cheer.png-520db79bc289180e14f05c44cf86f345.ctex"]
 
 [params]
 
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

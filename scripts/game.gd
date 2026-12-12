@@ -2452,7 +2452,7 @@ func _animate_world() -> void:
 		var squash := 1.0 + 0.03 * sin(clock * 2.4)
 		god.scale = Vector3(1.3 / sqrt(squash), 1.3 * squash, 1.3 / sqrt(squash))
 		var gs := god.get_node("Sprite") as Sprite3D   # güç kullanırken Stitch "strike" pozu
-		var gpose: Texture2D = god.get_meta("strike" if god_hop > 0.0 or god_shake > 0.0 else "idle")
+		var gpose: Texture2D = god.get_meta("shock" if god_shake > 0.0 else ("strike" if god_hop > 0.0 else "idle"))
 		if gs.texture != gpose:
 			gs.texture = gpose
 			gs.pixel_size = god.get_meta("sprite_size").y / gpose.get_height()
@@ -2780,6 +2780,8 @@ func _sync_visuals(dt: float) -> void:
 		if t.fisher.has_meta("frames"):
 			var ff: Array = t.fisher.get_meta("frames")
 			pose = ff[clampi(int((1.0 - t.anim_t / 0.8) * ff.size()), 0, ff.size() - 1)] if t.anim_t > 0.0 else ff[0]
+		if t.cheer_t > 0.0 and t.anim_t <= 0.0 and t.fisher.has_meta("cheer"):   # balık tutunca sevinç pozu
+			pose = t.fisher.get_meta("cheer")
 		if spr.texture != pose:
 			spr.texture = pose
 			spr.pixel_size = t.fisher.get_meta("sprite_size").y / pose.get_height()

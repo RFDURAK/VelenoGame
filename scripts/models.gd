@@ -134,7 +134,9 @@ static func make_creature(kind: String, _data: Dictionary) -> Node3D:
 static func anim_frames(name: String) -> Array:
 	var out: Array = []
 	if ResourceLoader.exists(MODEL_DIR + "anim/%s_0.png" % name):
-		for k in 8:
+		for k in 8:   # V11 poz sayfalarından 4 kare, eski V9 animasyonları 8 kare
+			if not ResourceLoader.exists(MODEL_DIR + "anim/%s_%d.png" % [name, k]):
+				break
 			out.append(load(MODEL_DIR + "anim/%s_%d.png" % [name, k]))
 	return out
 
@@ -159,6 +161,15 @@ static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	model.name = "Fisher"
 	model.set_meta("idle", load(MODEL_DIR + "fisher_%s_idle.png" % kind))
 	model.set_meta("cast", load(MODEL_DIR + "fisher_%s_cast.png" % kind))
+	if ResourceLoader.exists(MODEL_DIR + "fisher_%s_cheer.png" % kind):
+		model.set_meta("cheer", load(MODEL_DIR + "fisher_%s_cheer.png" % kind))
+	# V11 pozları ortak tuvalde (kamış payı boşluk): boy, karakterin görünen kısmına göre
+	var spr := model.get_node("Sprite") as Sprite3D
+	var used := spr.texture.get_image().get_used_rect().size.y
+	if used > 0:
+		spr.pixel_size = SPRITE_SIZE["fisher"] / used
+		spr.position.y = spr.texture.get_height() * spr.pixel_size / 2.0
+		model.set_meta("sprite_size", Vector2(spr.texture.get_width(), spr.texture.get_height()) * spr.pixel_size)
 	var frames := anim_frames("fisher_" + kind)   # Stitch atış animasyonu: 0 bekleme, ortası atış
 	if not frames.is_empty():
 		model.set_meta("frames", frames)
@@ -166,7 +177,7 @@ static func make_tower(kind: String, _data: Dictionary) -> Node3D:
 	var ss: Vector2 = model.get_meta("sprite_size")
 	var tip := Marker3D.new()
 	tip.name = "RodTip"
-	tip.position = Vector3(ss.x * 0.4, ss.y * 0.95, 0)
+	tip.position = Vector3(ss.y * 0.25, ss.y * 0.9, 0)
 	model.add_child(tip)
 	return root
 
@@ -181,6 +192,7 @@ static func make_god() -> Node3D:
 	var root := _sized("god")
 	root.set_meta("idle", load(MODEL_DIR + "god.png"))
 	root.set_meta("strike", load(MODEL_DIR + "god_strike.png"))
+	root.set_meta("shock", load(MODEL_DIR + ("god_shock.png" if ResourceLoader.exists(MODEL_DIR + "god_shock.png") else "god_strike.png")))
 	var ss: Vector2 = root.get_meta("sprite_size")
 	var t := Marker3D.new()
 	t.name = "StaffTip"
