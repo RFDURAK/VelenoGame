@@ -1,0 +1,321 @@
+<!DOCTYPE html><html lang="tr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Veleno — Oyun İçi HUD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'ocean-turquoise': '#00B4D8',
+        'ocean-deep': '#023E8A',
+        'ocean-abyss': '#0A1931',
+        'sunny-yellow': '#FFD166',
+        'coral-orange': '#FF6B35',
+        'gold-coin': '#FFB703',
+        'purple-gem': '#9D4EDD',
+        'wood-light': '#D4A373',
+        'wood-dark': '#7F4F24',
+        'rope-tan': '#E9C46A',
+        'seafoam': '#90E0EF',
+        'emerald-play': '#10B981',
+        'light-primary': '#006574',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#008092',
+        'light-on-primary-container': '#F8FDFF',
+        'light-secondary': '#AB3500',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE6A34',
+        'light-on-secondary-container': '#5D1900',
+        'light-tertiary': '#825100',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A36700',
+        'light-on-tertiary-container': '#FFFBFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#E7F7FB',
+        'light-on-background': '#0A1931',
+        'light-surface': '#F6FAFB',
+        'light-surface-dim': '#D6DBDC',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F0F8FA',
+        'light-surface-container': '#E2F2F6',
+        'light-surface-container-high': '#D4ECF2',
+        'light-surface-container-highest': '#C5E3EB',
+        'light-on-surface': '#0A1931',
+        'light-surface-variant': '#D9E5E8',
+        'light-on-surface-variant': '#3E494B',
+        'light-outline': '#0A1931',
+        'light-outline-variant': '#8AB6C1',
+        'light-inverse-surface': '#0A1931',
+        'light-inverse-on-surface': '#EDF1F3',
+        'light-inverse-primary': '#6FD5E9',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#6FD5E9',
+        'dark-on-primary': '#00363E',
+        'dark-primary-container': '#2D9EB1',
+        'dark-on-primary-container': '#00181C',
+        'dark-secondary': '#FFB59D',
+        'dark-on-secondary': '#5D1900',
+        'dark-secondary-container': '#B83900',
+        'dark-on-secondary-container': '#FFDDD2',
+        'dark-tertiary': '#FFB95F',
+        'dark-on-tertiary': '#472A00',
+        'dark-tertiary-container': '#CA8100',
+        'dark-on-tertiary-container': '#211100',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0A1931',
+        'dark-on-background': '#EDF6F9',
+        'dark-surface': '#0D213F',
+        'dark-surface-dim': '#071326',
+        'dark-surface-bright': '#173561',
+        'dark-surface-container-lowest': '#061020',
+        'dark-surface-container-low': '#10284B',
+        'dark-surface-container': '#14315B',
+        'dark-surface-container-high': '#1C3F70',
+        'dark-surface-container-highest': '#244D85',
+        'dark-on-surface': '#EDF6F9',
+        'dark-surface-variant': '#1E3A5F',
+        'dark-on-surface-variant': '#B8D4E3',
+        'dark-outline': '#6FD5E9',
+        'dark-outline-variant': '#2C5282',
+        'dark-inverse-surface': '#EDF6F9',
+        'dark-inverse-on-surface': '#0A1931',
+        'dark-inverse-primary': '#006877',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '14px',
+        'md': '18px',
+        'lg': '24px',
+        'xl': '32px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Boogaloo"', 'sans-serif'],
+        'headline': ['"Boogaloo"', 'sans-serif'],
+        'title': ['"Capriola"', 'sans-serif'],
+        'body': ['"Capriola"', 'sans-serif'],
+        'label': ['"Boogaloo"', 'sans-serif'],
+        'mono': ['"Sometype Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['30px', { lineHeight: '34px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'headline-lg': ['34px', { lineHeight: '38px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '28px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'title-lg': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['18px', { lineHeight: '20px', letterSpacing: '0.4px', fontWeight: '400' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '400' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.5px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '240ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Boogaloo&amp;family=Capriola&amp;family=Sometype+Mono:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .cartoon-shadow { box-shadow: 0 5px 0 #0A1931, inset 0 3px 0 rgba(255,255,255,0.45); }
+    .cartoon-shadow-sm { box-shadow: 0 3px 0 #0A1931, inset 0 2px 0 rgba(255,255,255,0.4); }
+    .cartoon-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #0A1931; }
+  </style>
+</head>
+<body class="bg-ocean-abyss text-ocean-abyss font-body min-h-[884px] flex justify-center" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="w-full max-w-[390px] min-h-[884px] relative flex flex-col justify-between overflow-hidden bg-ocean-deep" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- 3D Sea Temple Battlefield Background -->
+    <img src="https://lh3.googleusercontent.com/aida/ALJJyrAX3tZmKx5X6JdpCQQfu24jmLqv-n-XJvmFH-0OoLjLsyqJic4_72cCNM0an_IaSQYDc4Eytokpy1tDkFEn6Oxjxb5f7bpNFBpMuLoDe-5Vwwjg0AHMR1pKNidiHwfI9UGozM_ntHVCls5phbdDo1kgyEA9tIoVRLSxZNYT30vv2wxpjQ66WvGDHGkjanVr9yijHsEWbE6C7htOefKgQ6FuYPZPVUD-9JFt8AQz1kCel_wNueS4wHFaY5aMWOY" alt="Deniz Tapınağı savaş alanı ve olta kuleleri" class="absolute inset-0 w-full h-full object-cover">
+
+    <!-- Subtle top/bottom HUD contrast scrims -->
+    <div class="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-ocean-abyss/80 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-ocean-abyss/90 to-transparent"></div>
+
+    <!-- Top In-Game HUD -->
+    <header class="relative z-20 px-gutter-md pt-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-gutter-xs">
+        <!-- Wave Counter -->
+        <div class="flex items-center gap-gutter-xs bg-ocean-deep border-2 border-ocean-abyss rounded-full px-gutter-md py-gutter-xs cartoon-shadow-sm">
+          <span class="material-symbols-outlined text-sunny-yellow text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">waves</span>
+          <span class="font-headline text-label-lg text-light-surface-bright tabular-nums" data-design-text-token="label-lg">Dalga 4/10</span>
+        </div>
+
+        <!-- Coins Counter -->
+        <div class="flex items-center gap-gutter-xs bg-light-surface-bright border-2 border-ocean-abyss rounded-full pl-gutter-xs pr-gutter-sm py-gutter-xs cartoon-shadow-sm">
+          <span class="w-6 h-6 rounded-full bg-gold-coin border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;">monetization_on</span>
+          </span>
+          <span class="font-mono text-mono-sm text-ocean-abyss tabular-nums" data-design-text-token="mono-sm">1.240</span>
+        </div>
+
+        <!-- Pause Button -->
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Oyunu Duraklat" class="inline-flex items-center justify-center w-10 h-10 rounded-full border-2 border-ocean-abyss bg-sunny-yellow text-ocean-abyss cartoon-shadow-sm cartoon-btn cursor-pointer">
+          <span class="material-symbols-outlined" style="font-variation-settings: &#39;FILL&#39; 1;">pause</span>
+        </button>
+      </div>
+
+      <!-- Temple Health Bar -->
+      <div class="bg-light-surface-bright border-2 border-ocean-abyss rounded-full p-gutter-xs flex items-center gap-gutter-sm cartoon-shadow-sm">
+        <span class="w-7 h-7 rounded-full bg-coral-orange border-2 border-ocean-abyss flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-ocean-abyss text-body-md" style="font-variation-settings: &#39;FILL&#39; 1;">temple_hindu</span>
+        </span>
+        <div class="flex-1 flex flex-col gap-gutter-xs pr-gutter-sm">
+          <div class="flex items-center justify-between">
+            <span class="font-body text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Tapınak Canı</span>
+            <span class="font-mono text-mono-sm text-ocean-abyss tabular-nums" data-design-text-token="mono-sm">850 / 1000</span>
+          </div>
+          <div class="w-full h-3 rounded-full bg-light-surface-dim border border-ocean-abyss overflow-hidden">
+            <div class="h-full w-4/5 bg-emerald-play rounded-full"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Battlefield Floating Reaction Bubbles + Whirlpool Ability -->
+    <main class="relative z-10 flex-1 flex flex-col justify-between px-gutter-md py-gutter-lg">
+      <!-- Small Cartoon Reaction Bubbles -->
+      <div class="relative flex-1">
+        <!-- God Happy Reaction Bubble -->
+        <div class="absolute top-8 left-4 inline-flex items-center gap-gutter-xs bg-light-surface-bright border-2 border-ocean-abyss rounded-full px-gutter-sm py-gutter-xs cartoon-shadow-sm">
+          <span class="material-symbols-outlined text-light-primary text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">sentiment_very_satisfied</span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Harika!</span>
+        </div>
+
+        <!-- Sea Creature Surprised Reaction Bubble -->
+        <div class="absolute top-32 right-6 inline-flex items-center gap-gutter-xs bg-sunny-yellow border-2 border-ocean-abyss rounded-full px-gutter-sm py-gutter-xs cartoon-shadow-sm">
+          <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">sentiment_stressed</span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Olamaz!</span>
+        </div>
+      </div>
+
+      <!-- Whirlpool Special Ability Button (Right-aligned above tower bar) -->
+      <div class="flex items-end justify-between gap-gutter-sm">
+        <!-- Bait Ammo Indicator -->
+        <div class="inline-flex items-center gap-gutter-xs bg-wood-dark border-2 border-ocean-abyss rounded-full px-gutter-md py-gutter-xs cartoon-shadow-sm">
+          <span class="material-symbols-outlined text-sunny-yellow text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">bug_report</span>
+          <span class="font-headline text-label-lg text-light-surface-bright tabular-nums" data-design-text-token="label-lg">180 Yem</span>
+        </div>
+
+        <!-- Round Whirlpool Ability Button with Cooldown -->
+        <button type="button" aria-label="Girdap Özel Gücü" class="relative w-20 h-20 rounded-full border-2 border-ocean-abyss bg-gradient-to-b from-ocean-turquoise to-ocean-deep text-light-surface-bright cartoon-shadow cartoon-btn flex flex-col items-center justify-center gap-gutter-xs cursor-pointer">
+          <span class="material-symbols-outlined text-headline-lg-mobile text-sunny-yellow" style="font-variation-settings: &#39;FILL&#39; 1;">cyclone</span>
+          <span class="font-label text-label-sm text-light-surface-bright" data-design-text-token="label-sm">GİRDAP</span>
+          <!-- Cooldown Badge -->
+          <span class="absolute -top-2 -right-2 px-gutter-sm py-gutter-xs rounded-full border-2 border-ocean-abyss bg-coral-orange text-ocean-abyss font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">12s</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- Bottom Fishing Rod Tower Card Bar -->
+    <footer class="relative z-20 bg-wood-dark border-t-2 border-ocean-abyss px-gutter-sm py-gutter-sm">
+      <div class="flex items-stretch gap-gutter-sm overflow-x-auto pb-gutter-xs">
+        <!-- 1. LRF (Selected) -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-sunny-yellow p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-ocean-turquoise border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">phishing</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">LRF</span>
+          <span class="px-gutter-xs rounded-full bg-light-surface-bright border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">25 Yem</span>
+        </button>
+
+        <!-- 2. Spin -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-seafoam border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">motion_photos_on</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Spin</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">45 Yem</span>
+        </button>
+
+        <!-- 3. Aji -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-seafoam border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">bolt</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Aji</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">60 Yem</span>
+        </button>
+
+        <!-- 4. Surf -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-seafoam border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">tsunami</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Surf</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">85 Yem</span>
+        </button>
+
+        <!-- 5. Jig -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-seafoam border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">anchor</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Jig</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">110 Yem</span>
+        </button>
+
+        <!-- 6. Sabiki -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-seafoam border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">grain</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Sabiki</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">140 Yem</span>
+        </button>
+
+        <!-- 7. Serpme Ağ (Cast Net - disabled if >180 or exact 180) -->
+        <button type="button" class="shrink-0 w-20 rounded-md border-2 border-ocean-abyss bg-light-surface-bright p-gutter-xs cartoon-shadow-sm flex flex-col items-center justify-between gap-gutter-xs cursor-pointer">
+          <span class="w-9 h-9 rounded-full bg-coral-orange border-2 border-ocean-abyss flex items-center justify-center">
+            <span class="material-symbols-outlined text-ocean-abyss text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">grid_on</span>
+          </span>
+          <span class="font-label text-label-sm text-ocean-abyss" data-design-text-token="label-sm">Serpme Ağ</span>
+          <span class="px-gutter-xs rounded-full bg-sunny-yellow border border-ocean-abyss font-mono text-label-sm text-ocean-abyss tabular-nums" data-design-text-token="label-sm">180 Yem</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+
+</body></html>

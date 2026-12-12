@@ -1,0 +1,105 @@
+name: Android
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Godot ve export şablonlarını önbellekten al
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}
+
+      - name: Godot'u indir
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          curl -sSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          # Android dışındaki şablonları at (önbellek küçük kalsın)
+          find templates -type f ! -name 'android_*' ! -name 'version.txt' -delete
+
+      - name: Godot'u kur
+        run: |
+          sudo ln -sf ~/godot/godot /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cp -r ~/godot/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Debug imza anahtarı ve editör ayarları
+        run: |
+          keytool -genkeypair -v -keystore ~/debug.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot
+          minor=$(echo $GODOT_VERSION | cut -d. -f1,2)
+          for f in editor_settings-4.tres editor_settings-$minor.tres; do
+            cat > ~/.config/godot/$f <<EOT
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOT
+            sed -i 's/^          //' ~/.config/godot/$f
+          done
+          cat ~/.config/godot/editor_settings-4.tres
+
+      - name: Projeyi içe aktar
+        run: godot --headless --path . --import 2>&1 | tee import.log
+
+      - name: Demo modunda oyunu baştan sona oynat (kod hatası kontrolü)
+        run: |
+          timeout 600 godot --headless --path . --fixed-fps 60 --quit-after 200000 -- --demo 2>&1 | tee demo.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" demo.log | grep -v "resources still in use at exit"; then
+            echo "::error::Oyun çalışırken hata verdi"; exit 1
+          fi
+          grep -q "DEMO_RESULT" demo.log || { echo "::error::Demo bitmedi"; exit 1; }
+
+      - name: 3D ekran görüntüleri (sanal ekranda gerçek çizim)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          timeout 900 xvfb-run -a -s "-screen 0 1280x1800x24" godot --path . --rendering-driver opengl3 \
+            --resolution 540x1169 --fixed-fps 30 -- --demo --shots > shots.log 2>&1 || true
+          grep -v "^SHOT_DATA" shots.log | tail -40
+          echo "----- görüntü verisi -----"
+          grep -E "^SHOT_(BEGIN|DATA|END)" shots.log || true
+
+      - name: APK oluştur
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ env.HOME }}/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$HOME/debug.keystore
+          mkdir -p build
+          godot --headless --path . --export-debug "Android" build/veleno.apk 2>&1 | tee export.log
+          ls -la build/veleno.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: veleno-apk
+          path: build/veleno.apk
